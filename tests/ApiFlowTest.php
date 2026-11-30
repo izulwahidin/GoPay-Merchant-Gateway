@@ -116,11 +116,14 @@ final class ApiFlowTest extends AppTestCase
             strpos($html, '/assets/app.js'),
             'app.js harus dimuat sebelum Alpine agar alpine:init tidak terlewat'
         );
-        self::assertStringContainsString('@change="toggleAuto($event.target.checked)"', $html);
+        self::assertStringContainsString('Cek otomatis setiap 8 detik', $html);
+        self::assertStringNotContainsString('toggleAuto(', $html);
+        self::assertStringNotContainsString('type="checkbox"', $html);
         $appJs = (string) file_get_contents(dirname(__DIR__) . '/public/assets/app.js');
         self::assertStringContainsString('icons: cfg.icons', $appJs);
-        self::assertStringContainsString('toggleAuto(enable)', $appJs);
-        self::assertStringContainsString('startAuto()', $appJs);
+        self::assertStringContainsString('setInterval(() => this.check(), 8000)', $appJs);
+        self::assertStringContainsString('this.startAuto()', $appJs);
+        self::assertStringNotContainsString('toggleAuto(', $appJs);
         preg_match("/x-data='qrPage\((.*)\)'/s", $html, $matches);
         self::assertArrayHasKey(1, $matches);
         $config = json_decode($matches[1], true);

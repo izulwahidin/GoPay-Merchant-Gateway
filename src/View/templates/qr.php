@@ -37,8 +37,7 @@
                      transition:background 200ms,transform 200ms; }
         .btn-check:hover:not(:disabled) { background:var(--gold); filter:brightness(1.08); transform:translateY(-1px); }
         .btn-check:disabled { background:#475569; color:#cbd5e1; cursor:not-allowed; }
-        .toggle-box { display:flex; align-items:center; justify-content:center; gap:10px; font-size:13px; color:var(--muted); margin-top:16px; }
-        .toggle-box input { width:18px; height:18px; accent-color:var(--gold); cursor:pointer; }
+        .check-note { font-size:13px; color:var(--muted); margin-top:12px; }
         .success-box { background:rgba(34,197,94,.08); border:1px solid rgba(34,197,94,.3); border-radius:12px;
                        padding:16px; text-align:left; font-size:13px; color:#cbd5e1; margin-top:16px; }
         .success-box strong { color:#86efac; display:block; font-size:15px; margin-bottom:8px; }
@@ -110,11 +109,7 @@ $config = [
             <span class="spinner" x-show="checking" aria-hidden="true"></span>
             <span x-text="checking ? 'Memeriksa...' : 'Cek Status Pembayaran'">Cek Status Pembayaran</span>
         </button>
-
-        <label class="toggle-box" x-show="!expired">
-            <input type="checkbox" checked :checked="auto" @change="toggleAuto($event.target.checked)" :disabled="expired">
-            <span>Cek otomatis setiap 8 detik</span>
-        </label>
+        <p class="check-note" x-show="!paid && !expired">Cek otomatis setiap 8 detik</p>
     </div>
 
     <!-- Struk sukses -->

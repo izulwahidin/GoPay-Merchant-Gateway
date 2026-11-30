@@ -38,7 +38,6 @@ document.addEventListener('alpine:init', () => {
         checking: false,
         paid: !!cfg.paid,
         expired: !!cfg.expired,
-        auto: true,
         transaction: cfg.transaction || null,
         statusText: cfg.paid ? 'Pembayaran Berhasil'
             : (cfg.expired ? 'QRIS Kedaluwarsa' : 'Menunggu Pembayaran'),
@@ -47,7 +46,6 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             if (this.paid || this.expired) {
-                this.stopAuto();
                 return;
             }
             this.tick();
@@ -101,19 +99,13 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        toggleAuto(enable) {
-            if (enable) { this.startAuto(); } else { this.stopAuto(); }
-        },
-
         startAuto() {
-            if (this.auto) return;
-            this.auto = true;
+            if (this.poll) return;
             this.check();
             this.poll = setInterval(() => this.check(), 8000);
         },
 
         stopAuto() {
-            this.auto = false;
             if (this.poll) { clearInterval(this.poll); this.poll = null; }
         },
 
