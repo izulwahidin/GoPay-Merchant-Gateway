@@ -112,8 +112,8 @@ $config = [
         </button>
 
         <label class="toggle-box" x-show="!expired">
-            <input type="checkbox" :checked="auto" @change="toggleAuto($event.target.checked)" :disabled="expired">
-            <span>Cek otomatis setiap 8 detik (Opsional)</span>
+            <input type="checkbox" checked :checked="auto" @change="toggleAuto($event.target.checked)" :disabled="expired">
+            <span>Cek otomatis setiap 8 detik</span>
         </label>
     </div>
 

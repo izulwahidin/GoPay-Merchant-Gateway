@@ -38,7 +38,7 @@ document.addEventListener('alpine:init', () => {
         checking: false,
         paid: !!cfg.paid,
         expired: !!cfg.expired,
-        auto: false,
+        auto: true,
         transaction: cfg.transaction || null,
         statusText: cfg.paid ? 'Pembayaran Berhasil'
             : (cfg.expired ? 'QRIS Kedaluwarsa' : 'Menunggu Pembayaran'),
@@ -52,7 +52,7 @@ document.addEventListener('alpine:init', () => {
             }
             this.tick();
             this.timer = setInterval(() => this.tick(), 1000);
-            if (cfg.autoStart) this.startAuto();
+            this.startAuto();
         },
 
         get clock() {
@@ -95,7 +95,7 @@ document.addEventListener('alpine:init', () => {
                 this.statusText = 'Gagal mengecek status';
             } finally {
                 this.checking = false;
-                if (!this.paid && !this.expired && !this.auto) {
+                if (!this.paid && !this.expired) {
                     this.statusText = 'Menunggu Pembayaran';
                 }
             }
