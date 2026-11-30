@@ -40,7 +40,9 @@ final class PaymentService
     {
         $qrisId = strtolower(random_token(9));
         $trxId = 'TRX-' . strtoupper(random_token(6));
-        $code = $qris->generateDynamic($tenant->qrisStatic, $amount, $trxId);
+        // Pertahankan tag 62 persis seperti QRIS statis merchant. Menambahkan
+        // referensi buatan bisa ditolak oleh risk engine acquirer.
+        $code = $qris->generateDynamic($tenant->qrisStatic, $amount);
         $now = new DateTimeImmutable('now', new \DateTimeZone('UTC'));
         $ttl = $this->config->int('qris_ttl_seconds', 300);
 
