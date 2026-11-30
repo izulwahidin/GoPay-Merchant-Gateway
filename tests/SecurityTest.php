@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+use GopayGateway\Controller\QrController;
+use GopayGateway\Http\HttpException;
+use GopayGateway\Http\Request;
+use GopayGateway\Http\Response;
+use GopayGateway\Service\WebhookUrlValidator;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+final class SecurityTest extends AppTestCase
+{
+    public function testRateLimiterBlocksAfterLimitAndResetsWindow(): void
+    {
+        $app = $this->makeApp();
+        $limiter = $app->rateLimiter;
+
+        self::assertTrue($limiter->hit('test:bucket', 2, 60));
+        self::assertTrue($limiter->hit('test:bucket', 2, 60));
+        self::assertFalse($limiter->hit('test:bucket', 2, 60));
+
+        $limiter->reset('test:bucket');
+        self::assertTrue($limiter->hit('test:bucket', 2, 60));
+    }
+
+    public function testWebhookValidatorAcceptsPublicHttpsUrl(): void
+    {
+        $validator = new WebhookUrlValidator(static fn (): array => ['93.184.216.34']);
+        $validator->validate('https://example.com/hooks/gopay');
+
+        self::assertTrue(true);
+    }
+
+    /** @return list<array{string, string}> */
+    public static function badWebhookUrls(): array
+    {
+        return [
+            ['http://127.0.0.1/admin', 'loopback'],
+            ['http://192.168.10.5/hook', 'private'],
+            ['http://10.1.2.3/hook', 'private'],
+            ['http://169.254.169.254/latest/meta-data', 'metadata'],
+            ['http://172.16.0.1/hook', 'private'],
+            ['file:///etc/passwd', 'scheme'],
+            ['https://user:pass@example.com/hook', 'credentials'],
+            ['https://example.com:8443/hook', 'port'],
+            ['http://localhost/hook', 'localhost'],
+        ];
+    }
+
+    #[DataProvider('badWebhookUrls')]
+    public function testWebhookValidatorRejectsInternalTargets(string $url, string $reason): void
+    {
+        $validator = new WebhookUrlValidator(static fn (string $host): array => $host === 'localhost'
+            ? ['127.0.0.1']
+            : ['93.184.216.34']);
+        $this->expectException(HttpException::class);
+
+        $validator->validate($url);
+    }
+
+    public function testSecurityHeadersArePresent(): void
+    {
+        $headers = Response::securityHeaders();
+
+        self::assertSame('nosniff', $headers['X-Content-Type-Options']);
+        self::assertSame('DENY', $headers['X-Frame-Options']);
+        self::assertStringContainsString("frame-ancestors 'none'", $headers['Content-Security-Policy']);
+        self::assertArrayHasKey('Referrer-Policy', $headers);
+    }
+
+    public function testForwardedHostIsIgnoredUnlessProxyTrusted(): void
+    {
+        $_SERVER['HTTP_HOST'] = 'gopay.example.com';
+        $_SERVER['HTTP_X_FORWARDED_HOST'] = 'evil.test';
+        $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+
+        $request = new Request('');
+        self::assertSame('http://gopay.example.com', $request->baseUrl());
+
+        $trusted = new Request('', true);
+        self::assertSame('https://evil.test', $trusted->baseUrl());
+    }
+
+    public function testHostHeaderInjectionFallsBackToLocalhost(): void
+    {
+        $_SERVER['HTTP_HOST'] = "evil.test/redirect?to=https://attacker.test";
+        $request = new Request('');
+
+        self::assertSame('http://localhost', $request->baseUrl());
+    }
+
+    public function testClientIpComesFromRemoteAddrWhenProxyUntrusted(): void
+    {
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+        $_SERVER['HTTP_X_FORWARDED_FOR'] = '10.0.0.9';
+
+        self::assertSame('203.0.113.10', (new Request(''))->ip());
+        self::assertSame('10.0.0.9', (new Request('', true))->ip());
+    }
+
+    public function testPublicQrStatusIsRateLimited(): void
+    {
+        $app = $this->makeApp();
+        $seeded = $this->seedTenant($app);
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $payment = $app->payments->create([
+            'tenant_id' => $seeded['tenant']->id,
+            'qris_id' => 'rl-qr',
+            'trx_id' => 'TRX-RL',
+            'amount' => 10000,
+            'qris_code' => 'CODE',
+            'created_at' => $now->format('Y-m-d\TH:i:s\Z'),
+            'expires_at' => $now->modify('+5 minutes')->format('Y-m-d\TH:i:s\Z'),
+        ]);
+
+        $controller = new QrController($app);
+        for ($i = 0; $i < 30; $i++) {
+            $response = $controller->status($this->request([], 'GET', [], [
+                'REMOTE_ADDR' => '203.0.113.20',
+            ]), ['id' => $payment->qrisId]);
+            self::assertNotSame(429, $response->status);
+        }
+
+        $blocked = $controller->status($this->request([], 'GET', [], [
+            'REMOTE_ADDR' => '203.0.113.20',
+        ]), ['id' => $payment->qrisId]);
+        self::assertSame(429, $blocked->status);
+        self::assertSame('RATE_LIMITED', json_decode($blocked->body, true)['status']);
+    }
+}

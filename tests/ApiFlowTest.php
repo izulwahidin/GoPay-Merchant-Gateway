@@ -1,0 +1,223 @@
+<?php
+
+declare(strict_types=1);
+
+use GopayGateway\Controller\ApiController;
+use GopayGateway\Controller\QrController;
+use GopayGateway\Domain\Enums\PaymentStatus;
+use GopayGateway\Http\HttpException;
+use GopayGateway\Service\WebhookService;
+use GopayGateway\Service\WebhookUrlValidator;
+
+final class ApiFlowTest extends AppTestCase
+{
+    public function testHealthEndpointIsPublic(): void
+    {
+        $app = $this->makeApp();
+        $response = (new ApiController($app))->health();
+
+        self::assertSame(200, $response->status);
+        self::assertSame('OK', json_decode($response->body, true)['status']);
+    }
+
+    public function testCreateQrisRejectsMissingApiKey(): void
+    {
+        $app = $this->makeApp();
+        $this->expectException(HttpException::class);
+
+        (new ApiController($app))->createQris($this->request(['amount' => 25000]));
+    }
+
+    public function testCreateQrisPersistsDynamicCode(): void
+    {
+        $app = $this->makeApp();
+        $seeded = $this->seedTenant($app);
+        $response = (new ApiController($app))->createQris($this->request([
+            'amount' => 25000,
+            'api_key' => $seeded['apiKey'],
+        ]));
+
+        self::assertSame(200, $response->status);
+        $data = json_decode($response->body, true)['data'];
+        self::assertStringContainsString('010212', $data['qris_code']);
+        self::assertStringContainsString('540525000', $data['qris_code']);
+        self::assertSame(25000, $data['amount']);
+        self::assertStringStartsWith('TRX-', $data['trx_id']);
+        self::assertSame($data['qris_code'], $app->payments->find($data['qris_id'])?->qrisCode);
+    }
+
+    public function testPaymentClaimIsScopedByTrxId(): void
+    {
+        $fake = new FakeHttpClient();
+        $app = $this->makeApp($fake);
+        $seeded = $this->seedTenant($app);
+        $app->sessions->store($seeded['tenant'], $seeded['tenant']->phoneNumber, [
+            'access_token' => 'ACCESS',
+            'refresh_token' => 'REFRESH',
+        ]);
+        $api = new ApiController($app);
+        $tx = $this->transaction(25000, 'TX-DOUBLE');
+
+        $fake->push(200, ['transactions' => []]);
+        $fake->push(200, ['transactions' => [$tx]]);
+        $fake->push(200, ['transactions' => [$tx]]);
+        $fake->push(200, ['transactions' => [$tx]]);
+
+        $base = ['amount' => 25000, 'api_key' => $seeded['apiKey'], 'startTime' => time() - 3600];
+
+        $first = json_decode($api->checkPayment($this->request($base + ['trx_id' => 'TRX-A']))->body, true);
+        self::assertFalse($first['paid']);
+
+        $second = json_decode($api->checkPayment($this->request($base + ['trx_id' => 'TRX-A']))->body, true);
+        self::assertTrue($second['paid']);
+        self::assertSame('TX-DOUBLE', $second['transaction']['transaction_id']);
+
+        $otherScope = json_decode($api->checkPayment($this->request($base + ['trx_id' => 'TRX-B']))->body, true);
+        self::assertFalse($otherScope['paid']);
+
+        $sameScope = json_decode($api->checkPayment($this->request($base + ['trx_id' => 'TRX-A']))->body, true);
+        self::assertTrue($sameScope['paid']);
+        self::assertSame('TX-DOUBLE', $sameScope['transaction']['transaction_id']);
+    }
+
+    public function testQrStatusMarksPaidAndSignsWebhook(): void
+    {
+        $fake = new FakeHttpClient();
+        $app = $this->makeApp($fake);
+        $seeded = $this->seedTenant($app);
+        $app->sessions->store($seeded['tenant'], $seeded['tenant']->phoneNumber, [
+            'access_token' => 'ACCESS',
+            'refresh_token' => 'REFRESH',
+        ]);
+        $app->tenants->update($seeded['tenant']->id, [
+            'webhook_url' => 'https://example.test/hook',
+            'webhook_secret' => 'super-secret-webhook-key',
+            'webhook_enabled' => 1,
+        ]);
+
+        $created = json_decode((new ApiController($app))->createQris($this->request([
+            'amount' => 50000,
+            'api_key' => $seeded['apiKey'],
+        ]))->body, true)['data'];
+
+        $fake->push(200, ['transactions' => [$this->transaction(50000, 'TX-WEBHOOK')]]);
+        $status = (new QrController($app))->status($this->request(), ['id' => $created['qris_id']]);
+        $payload = json_decode($status->body, true);
+
+        self::assertTrue($payload['paid']);
+        self::assertSame('PAID', $payload['status']);
+        self::assertSame(PaymentStatus::Paid, $app->payments->find($created['qris_id'])?->status);
+
+        $deliveries = $app->webhookRepo->due();
+        self::assertCount(1, $deliveries);
+        $fake->push(200, ['ok' => true]);
+        $validator = new WebhookUrlValidator(static fn (): array => ['93.184.216.34']);
+        $webhooks = new WebhookService($app->config, $fake, $app->webhookRepo, $app->logger, $validator);
+        self::assertTrue($webhooks->deliver($deliveries[0]));
+
+        $calls = $fake->callsTo('example.test/hook');
+        self::assertCount(1, $calls);
+        $expected = 'sha256=' . hash_hmac('sha256', (string) $deliveries[0]['payload'], 'super-secret-webhook-key');
+        self::assertSame($expected, $calls[0]['headers']['X-Gopay-Signature']);
+        self::assertSame('payment.paid', $calls[0]['headers']['X-Gopay-Event']);
+    }
+
+    public function testTransactionsEndpointFormatsAndSums(): void
+    {
+        $fake = new FakeHttpClient();
+        $app = $this->makeApp($fake);
+        $seeded = $this->seedTenant($app);
+        $app->sessions->store($seeded['tenant'], $seeded['tenant']->phoneNumber, [
+            'access_token' => 'ACCESS',
+            'refresh_token' => 'REFRESH',
+        ]);
+
+        $fake->push(200, ['transactions' => [
+            $this->transaction(20000, 'TX-1'),
+            $this->transaction(15000, 'TX-2'),
+        ]]);
+        $response = (new ApiController($app))->transactions($this->request([
+            'api_key' => $seeded['apiKey'],
+            'pageSize' => 20,
+        ]));
+        $data = json_decode($response->body, true);
+
+        self::assertTrue($data['success']);
+        self::assertSame('35000', $data['total_amount']);
+        self::assertCount(2, $data['data']['transactions']);
+        self::assertSame('GoPay', $data['data']['transactions'][0]['issuer']);
+        self::assertSame('ORDER-TX-1', $data['data']['transactions'][0]['order_id']);
+    }
+
+    public function testTokenStatusWithoutSessionIsInvalid(): void
+    {
+        $app = $this->makeApp();
+        $seeded = $this->seedTenant($app);
+
+        $response = (new ApiController($app))->tokenStatus($this->request(['api_key' => $seeded['apiKey']]));
+        $data = json_decode($response->body, true);
+
+        self::assertFalse($data['success']);
+        self::assertSame('invalid', $data['data']['token_status']);
+    }
+
+    public function testTokenStatusRefreshesExpiringSession(): void
+    {
+        $fake = new FakeHttpClient();
+        $app = $this->makeApp($fake);
+        $seeded = $this->seedTenant($app);
+        $app->sessions->store($seeded['tenant'], $seeded['tenant']->phoneNumber, [
+            'access_token' => 'EXPIRED_ACCESS',
+            'refresh_token' => 'REFRESH_ME',
+        ]);
+        $app->sessionRepo->save($seeded['tenant']->id, [
+            'phone_number' => $seeded['tenant']->phoneNumber,
+            'access_token' => 'EXPIRED_ACCESS',
+            'refresh_token' => 'REFRESH_ME',
+            'cookie' => 'access_token=EXPIRED_ACCESS',
+            'expires_at' => gmdate('Y-m-d\TH:i:s\Z', time() - 10),
+        ]);
+
+        $fake->push(200, ['access_token' => 'FRESH_ACCESS', 'refresh_token' => 'FRESH_REFRESH']);
+        $response = (new ApiController($app))->tokenStatus($this->request(['api_key' => $seeded['apiKey']]));
+        $data = json_decode($response->body, true);
+
+        self::assertTrue($data['success']);
+        self::assertSame('valid', $data['data']['token_status']);
+        self::assertSame('FRESH_ACCESS', $app->sessionRepo->find($seeded['tenant']->id)?->accessToken);
+
+        $refreshCalls = $fake->callsTo('goid/token');
+        self::assertCount(1, $refreshCalls);
+        self::assertSame('refresh_token', $refreshCalls[0]['body']['grant_type']);
+    }
+
+    public function testExpiredQrGetsWebhookEvent(): void
+    {
+        $app = $this->makeApp();
+        $seeded = $this->seedTenant($app);
+        $app->tenants->update($seeded['tenant']->id, [
+            'webhook_url' => 'https://example.test/hook',
+            'webhook_secret' => 'another-secret-value',
+            'webhook_enabled' => 1,
+        ]);
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $payment = $app->payments->create([
+            'tenant_id' => $seeded['tenant']->id,
+            'qris_id' => 'expired-qr',
+            'trx_id' => 'TRX-EXPIRED',
+            'amount' => 10000,
+            'qris_code' => 'CODE',
+            'created_at' => $now->modify('-10 minutes')->format('Y-m-d\TH:i:s\Z'),
+            'expires_at' => $now->modify('-1 minute')->format('Y-m-d\TH:i:s\Z'),
+        ]);
+
+        $response = (new QrController($app))->status($this->request(), ['id' => $payment->qrisId]);
+        $data = json_decode($response->body, true);
+
+        self::assertSame('EXPIRED', $data['status']);
+        self::assertSame(PaymentStatus::Expired, $app->payments->find('expired-qr')?->status);
+        $deliveries = $app->webhookRepo->forTenant($seeded['tenant']->id);
+        self::assertCount(1, $deliveries);
+        self::assertSame('payment.expired', $deliveries[0]['event']);
+    }
+}

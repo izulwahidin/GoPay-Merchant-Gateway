@@ -1,0 +1,10 @@
+/vendor/
+/.env
+/data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.phpunit.result.cache
+/.idea/
+/.vscode/
+.DS_Store
