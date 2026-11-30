@@ -4,15 +4,6 @@
 > [gopay-api-gateaway](https://github.com/ahmadzakiyox/gopay-api-gateaway) (Node.js)
 > dengan tiga penyesuaian utama: **login OTP via web**, **webhook**, dan **multi-tenant**.
 
-**Nama repo GitHub yang disarankan** (namespace `WahidinSolutionsHub`):
-
-```
-WahidinSolutionsHub/gopay-merchant-gateway-php
-```
-
-Alternatif: `WahidinSolutionsHub/gopay-gateway-php` atau `WahidinSolutionsHub/gopay-qris-gateway`.
-Nama paket Composer sudah disesuaikan: `wahidinsolutionshub/gopay-merchant-gateway`.
-
 ---
 
 ## Fitur
