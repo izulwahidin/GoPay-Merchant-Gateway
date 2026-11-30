@@ -258,7 +258,7 @@ signature + timestamp, refresh token, expiry), kontrak payload GoBiz, dan pemeri
 keamanan (rate limit, SSRF, host header, permission DB, security headers).
 HTTP client di-fake agar test tidak menyentuh GoPay sungguhan.
 
-Terakhir diverifikasi: **59 tests, 209 assertions — OK** (PHP 8.5.4).
+Terakhir diverifikasi: **60 tests, 213 assertions — OK** (PHP 8.5.4).
 
 ---
 
