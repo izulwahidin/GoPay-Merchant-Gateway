@@ -1,0 +1,46 @@
+# Shared hosting: document root tidak bisa diarahkan ke folder public/.
+# Taruh file ini di ROOT hasil unzip, lalu arahkan domain ke root tersebut.
+# Semua request dipetakan ke public/; request langsung ke file/dir sensitif ditolak.
+# (Bila docroot BISA diarahkan ke public/, cukup pakai public/.htaccess saja.)
+
+DirectoryIndex index.php
+Options -Indexes -MultiViews
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # --- Keamanan: tolak akses langsung ke file/dir sensitif di luar public/ ---
+    # Dotfile: .env, .git, .htaccess, dll. (.well-known dikecualikan).
+    RewriteRule (^|/)\.(?!well-known($|/)) - [F,L]
+
+    # Folder internal. /docs dan /docs/ dikecualikan karena merupakan rute app.
+    RewriteCond %{REQUEST_URI} !^/docs/?$
+    RewriteRule ^(?:data|vendor|config|src|bin|tests|docs|design-system|deploy|storage)(?:/|$) - [F,L]
+
+    # File metadata/konfigurasi sensitif di root.
+    RewriteRule ^(?:composer\.(?:json|lock)|\.env.*|phpunit\.xml|AGENTS\.md|README\.md|.*\.md)$ - [F,L]
+
+    # Ekstensi sensitif di mana pun, termasuk file WAL/SHM milik SQLite.
+    RewriteRule \.(?:sqlite3?|db|env|log|bak|old|orig|save|swp|tmp|sql)(?:-wal|-shm)?$ - [F,L]
+
+    # --- Aset statis: /assets/app.css -> public/assets/app.css ---
+    # Cek !-f mencegah aturan ini terulang setelah rewrite (REQUEST_URI tidak berubah).
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{DOCUMENT_ROOT}/public%{REQUEST_URI} -f
+    RewriteRule ^ public%{REQUEST_URI} [L]
+
+    # --- Front controller: semua rute lain -> public/index.php ---
+    # Sengaja tanpa syarat !-d agar rute /docs (namanya sama dengan folder) tetap
+    # masuk ke aplikasi. REQUEST_URI tidak diubah, jadi Request::path() menerima
+    # path asli. !-f mencegah loop setelah rewrite ke public/index.php.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ public/index.php [QSA,L]
+</IfModule>
+
+# Cadangan bila mod_rewrite tidak aktif.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+<FilesMatch "\.(sqlite3?|db|env|log|bak|old|orig|save|swp|tmp|sql)(-wal|-shm)?$">
+    Require all denied
+</FilesMatch>

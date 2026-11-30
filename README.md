@@ -93,8 +93,11 @@ location ~ \.php$ {
 }
 ```
 
-> Jangan pakai shared hosting yang document root-nya tidak bisa diarahkan ke `public/`
-> tanpa konfigurasi deny yang benar.
+> Shared hosting yang document root-nya **tidak bisa** diarahkan ke `public/`:
+> unzip seluruh repo ke root domain lalu pakai `.htaccess` di root repo. File ini
+> memetakan semua request ke `public/` sekaligus menolak akses langsung ke `data/`,
+> `vendor/`, `.env`, dan file sensitif lainnya. Pastikan `AllowOverride` mengizinkan
+> `FileInfo`/`Options` dan mod_rewrite aktif.
 
 Jalankan juga `chmod 600 .env` setelah membuatnya.
 
