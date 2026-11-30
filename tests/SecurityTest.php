@@ -139,6 +139,35 @@ final class SecurityTest extends AppTestCase
         self::assertSame('10.0.0.9', (new Request('', true))->ip());
     }
 
+    public function testWebhookSecretIsSafelyEmbeddedInAlpineExpression(): void
+    {
+        $app = $this->makeApp();
+        $tenant = $this->seedTenant($app)['tenant'];
+        $app->tenants->update($tenant->id, ['webhook_secret' => 'a"b']);
+        $tenant = $app->tenants->find($tenant->id);
+
+        $html = $app->view->renderStandalone('settings', [
+            'tenant' => $tenant,
+            'csrf' => 'csrf-token',
+        ]);
+
+        $document = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="UTF-8"?>' . $html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $nodes = (new DOMXPath($document))->query('//section[contains(@x-data, "secret:")]');
+        self::assertSame(1, $nodes->length);
+
+        // A raw json_encode() here closes the double-quoted HTML attribute and
+        // leaves Alpine with the truncated expression `{ secret: "`.
+        self::assertMatchesRegularExpression(
+            '/secret: "(?:[^"\\\\]|\\\\.)*", visible: false, testing: false \}$/',
+            $nodes->item(0)->getAttribute('x-data')
+        );
+    }
+
     public function testPublicQrStatusIsRateLimited(): void
     {
         $app = $this->makeApp();

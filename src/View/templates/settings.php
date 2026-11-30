@@ -47,7 +47,7 @@ $secret = (string) ($tenant->webhookSecret ?? '');
     </form>
 </section>
 
-<section class="card" x-data="{ secret: <?= json_encode($secret, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>, visible: false, testing: false }">
+<section class="card" x-data="{ secret: <?= e(json_encode($secret, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>, visible: false, testing: false }">
     <h2><?= icon('webhook') ?> Webhook</h2>
     <form method="post" action="/dashboard/webhooks/save" @submit="testing = false">
         <input type="hidden" name="_csrf" value="<?= e($csrf) ?>">
