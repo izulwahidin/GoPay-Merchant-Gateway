@@ -53,4 +53,14 @@ final class Payment
     {
         return $this->expiresAt->getTimestamp() <= time();
     }
+
+    /** Status untuk ditampilkan: QR PENDING yang sudah lewat waktu tampil EXPIRED. */
+    public function effectiveStatus(): PaymentStatus
+    {
+        if ($this->status === PaymentStatus::Pending && $this->isExpired()) {
+            return PaymentStatus::Expired;
+        }
+
+        return $this->status;
+    }
 }

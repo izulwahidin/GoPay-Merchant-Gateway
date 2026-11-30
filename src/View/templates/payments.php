@@ -19,7 +19,8 @@
                         <td><?= e($payment->createdAt->format('d M Y H:i')) ?></td>
                         <td><code><?= e($payment->trxId) ?></code></td>
                         <td><?= money_idr($payment->amount) ?></td>
-                        <td><span class="badge <?= strtolower($payment->status->value) ?>"><?= e($payment->status->value) ?></span></td>
+                        <?php $status = $payment->effectiveStatus(); ?>
+                        <td><span class="badge <?= strtolower($status->value) ?>"><?= e($status->value) ?></span></td>
                         <td><a href="/qr/<?= e($payment->qrisId) ?>">Lihat QR</a></td>
                     </tr>
                 <?php endforeach; ?>

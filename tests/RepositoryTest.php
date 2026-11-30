@@ -80,6 +80,11 @@ final class RepositoryTest extends AppTestCase
         ]);
 
         self::assertSame(PaymentStatus::Pending, $payment->status);
+        self::assertSame(PaymentStatus::Expired, $payment->effectiveStatus());
+        self::assertStringContainsString(
+            'effectiveStatus()',
+            (string) file_get_contents(dirname(__DIR__) . '/src/View/templates/payments.php')
+        );
         self::assertCount(1, $app->payments->expiring());
 
         self::assertTrue($app->payments->markPaid('qris-1', ['id' => 'TX1']));
