@@ -51,7 +51,9 @@ final class Response
             'Permissions-Policy' => 'camera=(), microphone=(), geolocation=()',
             // Alpine uses inline x-data/x-on attributes, hence 'unsafe-inline'
             // for scripts and styles (the QR template also has inline CSS).
-            'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+            // Alpine evaluates x-data/x-on expressions with new Function(),
+            // so script-src must allow 'unsafe-eval' for the UI to work.
+            'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
                 . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
                 . "font-src 'self' https://fonts.gstatic.com; "
                 . "img-src 'self' data: https://api.qrserver.com; "

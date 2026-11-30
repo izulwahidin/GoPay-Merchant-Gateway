@@ -82,6 +82,8 @@ final class SecurityTest extends AppTestCase
         self::assertSame('nosniff', $headers['X-Content-Type-Options']);
         self::assertSame('DENY', $headers['X-Frame-Options']);
         self::assertStringContainsString("frame-ancestors 'none'", $headers['Content-Security-Policy']);
+        // Alpine needs eval for its inline directives.
+        self::assertStringContainsString("'unsafe-eval'", $headers['Content-Security-Policy']);
         self::assertArrayHasKey('Referrer-Policy', $headers);
     }
 

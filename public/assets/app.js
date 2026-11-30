@@ -33,6 +33,7 @@ window.gopay = {
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('qrPage', (cfg) => ({
+        icons: cfg.icons || {},
         remaining: Math.max(0, cfg.expiresAt - Date.now()),
         checking: false,
         paid: false,

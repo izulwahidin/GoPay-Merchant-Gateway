@@ -209,7 +209,8 @@ if (!hash_equals($expected, $signature)) {
   ditolak aplikasi. Akses langsung ke file sensitif diblokir di `.htaccess`/Nginx.
 - Header `X-Forwarded-*` hanya dipercaya dari `TRUSTED_PROXIES`; Host divalidasi.
 - Security headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
-  `Permissions-Policy`, CSP.
+  `Permissions-Policy`, CSP. CSP mengizinkan `'unsafe-eval'` karena Alpine.js
+  mengevaluasi ekspresi `x-data`/`x-on` — ini wajib agar timer & status QR berjalan.
 - Detail error upstream GoBiz dicatat di log, tidak ditampilkan mentah ke browser.
 
 Catatan residual: HMAC webhook tidak mengenal *nonce* selain delivery ID — penerima
@@ -253,7 +254,7 @@ signature + timestamp, refresh token, expiry), kontrak payload GoBiz, dan pemeri
 keamanan (rate limit, SSRF, host header, permission DB, security headers).
 HTTP client di-fake agar test tidak menyentuh GoPay sungguhan.
 
-Terakhir diverifikasi: **49 tests, 170 assertions — OK** (PHP 8.5.4).
+Terakhir diverifikasi: **49 tests, 173 assertions — OK** (PHP 8.5.4).
 
 ---
 

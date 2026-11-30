@@ -50,7 +50,7 @@
     <span>Dibangun untuk kebutuhan pembayaran merchant yang mandiri &amp; aman.</span>
     <span>Project tidak resmi / tidak berafiliasi dengan GoTo Gojek Tokopedia.</span>
 </footer>
-<script src="/assets/alpine.min.js" defer></script>
 <script src="/assets/app.js" defer></script>
+<script src="/assets/alpine.min.js" defer></script>
 </body>
 </html>
