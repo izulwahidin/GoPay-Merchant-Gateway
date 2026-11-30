@@ -7,4 +7,5 @@
 .phpunit.result.cache
 /.idea/
 /.vscode/
+/.gitnexus/
 .DS_Store
