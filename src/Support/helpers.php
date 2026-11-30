@@ -10,6 +10,18 @@ if (!function_exists('e')) {
     }
 }
 
+if (!function_exists('asset')) {
+    /** Asset URL with an mtime-based query string so uploads bypass browser caches. */
+    function asset(string $path): string
+    {
+        $relative = ltrim($path, '/');
+        $file = dirname(__DIR__, 2) . '/public/' . $relative;
+        $version = is_file($file) ? (string) filemtime($file) : '';
+
+        return '/' . $relative . ($version !== '' ? '?v=' . $version : '');
+    }
+}
+
 if (!function_exists('money_idr')) {
     /** Format an integer amount as Indonesian Rupiah. */
     function money_idr(int|string $amount): string

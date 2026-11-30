@@ -109,6 +109,8 @@ final class ApiFlowTest extends AppTestCase
         $html = (new QrController($app))->show($this->request(), ['id' => $payment->qrisId])->body;
 
         self::assertStringContainsString("x-data='qrPage(", $html);
+        self::assertMatchesRegularExpression('#/assets/app\.js\?v=\d+#', $html);
+        self::assertMatchesRegularExpression('#/assets/alpine\.min\.js\?v=\d+#', $html);
         self::assertStringContainsString('[x-cloak]', $html);
         self::assertStringNotContainsString('class="topbar"', $html);
         self::assertLessThan(

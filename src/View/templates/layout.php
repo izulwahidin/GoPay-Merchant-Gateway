@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark light">
     <title><?= e($title) ?></title>
-    <link rel="stylesheet" href="/assets/app.css">
+    <link rel="stylesheet" href="<?= e(asset('assets/app.css')) ?>">
 </head>
 <body x-data="{ navOpen: false }">
 <header class="topbar">
@@ -51,7 +51,7 @@
     <span>Dibangun untuk kebutuhan pembayaran merchant yang mandiri &amp; aman.</span>
     <span>Project tidak resmi / tidak berafiliasi dengan GoTo Gojek Tokopedia.</span>
 </footer>
-<script src="/assets/app.js" defer></script>
-<script src="/assets/alpine.min.js" defer></script>
+<script src="<?= e(asset('assets/app.js')) ?>" defer></script>
+<script src="<?= e(asset('assets/alpine.min.js')) ?>" defer></script>
 </body>
 </html>

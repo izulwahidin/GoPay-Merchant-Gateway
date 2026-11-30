@@ -133,7 +133,7 @@ $config = [
 
     <?php if (!empty($merchantName)): ?><div class="merchant"><?= e($merchantName) ?></div><?php endif; ?>
 </div>
-<script src="/assets/app.js" defer></script>
-<script src="/assets/alpine.min.js" defer></script>
+<script src="<?= e(asset('assets/app.js')) ?>" defer></script>
+<script src="<?= e(asset('assets/alpine.min.js')) ?>" defer></script>
 </body>
 </html>
