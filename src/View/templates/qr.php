@@ -83,7 +83,7 @@ $config = [
     </button>
 
     <label class="toggle-box">
-        <input type="checkbox" x-model="auto" @change="toggleAuto()" :disabled="paid || expired">
+        <input type="checkbox" :checked="auto" @change="toggleAuto($event.target.checked)" :disabled="paid || expired">
         <span>Cek otomatis setiap 8 detik (Opsional)</span>
     </label>
 

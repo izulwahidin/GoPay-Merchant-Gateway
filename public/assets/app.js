@@ -47,7 +47,7 @@ document.addEventListener('alpine:init', () => {
         init() {
             this.tick();
             this.timer = setInterval(() => this.tick(), 1000);
-            if (cfg.autoStart) this.toggleAuto();
+            if (cfg.autoStart) this.startAuto();
         },
 
         get clock() {
@@ -96,8 +96,12 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        toggleAuto() {
-            if (this.auto) { this.stopAuto(); return; }
+        toggleAuto(enable) {
+            if (enable) { this.startAuto(); } else { this.stopAuto(); }
+        },
+
+        startAuto() {
+            if (this.auto) return;
             this.auto = true;
             this.check();
             this.poll = setInterval(() => this.check(), 8000);
