@@ -36,6 +36,13 @@ final class SecurityTest extends AppTestCase
 
     public function testDatabaseFileIsCreatedWithPrivatePermissions(): void
     {
+        // Windows chmod() ignores POSIX mode bits (fileperms() reports 0666),
+        // so this assertion only means something on Unix — including the
+        // FreeBSD shared host used in production.
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('POSIX permission bits are not supported on Windows.');
+        }
+
         $path = sys_get_temp_dir() . '/gopay-perm-' . bin2hex(random_bytes(6)) . '.sqlite';
         (new Database($path))->pdo();
 
