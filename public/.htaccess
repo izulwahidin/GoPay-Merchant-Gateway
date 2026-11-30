@@ -1,10 +1,39 @@
-RewriteEngine On
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^ index.php [QSA,L]
+# Siap pakai di Apache dengan document root = folder public/.
+# Nginx tidak membaca .htaccess — lihat contoh deny rules di README.md.
+
+DirectoryIndex index.php
+Options -Indexes -MultiViews
+
+# Jangan pernah mengizinkan akses langsung ke file sensitif, termasuk sisa
+# file DB/cache yang tidak sengaja berada di dalam document root.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    RewriteRule (^|/)\. - [F,L]
+    RewriteRule ^(?:.*/)?(?:data|vendor|storage)/ - [F,L]
+    RewriteRule ^(?:.*/)?(?:composer\.(?:json|lock)|\.env.*|phpunit\.xml|AGENTS\.md|README\.md|.*\.md)$ - [F,L]
+    RewriteRule \.(?:sqlite|sqlite3|db|env|log|bak|old|orig|save|swp|tmp|sql)$ - [F,L]
+
+    # Front controller untuk semua rute aplikasi.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+# Cadangan bila mod_rewrite tidak aktif.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+<FilesMatch "\.(sqlite|sqlite3|db|env|log|bak|old|sql)$">
+    Require all denied
+</FilesMatch>
 
 <IfModule mod_headers.c>
-    <FilesMatch "\.(css|js)$">
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    <FilesMatch "\.(css|js|svg|png|jpg|webp)$">
         Header set Cache-Control "public, max-age=3600"
     </FilesMatch>
 </IfModule>

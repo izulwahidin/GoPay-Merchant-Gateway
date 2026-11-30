@@ -84,10 +84,12 @@ final class GobizAppVersion
         if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
             throw new RuntimeException("Cannot create cache directory: {$directory}");
         }
-        file_put_contents($this->cacheFile(), json_encode([
+        $file = $this->cacheFile();
+        file_put_contents($file, json_encode([
             'version' => $version,
             'fetched_at' => now_utc(),
         ], JSON_UNESCAPED_SLASHES));
+        @chmod($file, 0600);
     }
 
     private function cacheFile(): string

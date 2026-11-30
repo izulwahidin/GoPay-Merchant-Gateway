@@ -117,9 +117,15 @@ final class ApiFlowTest extends AppTestCase
 
         $calls = $fake->callsTo('example.test/hook');
         self::assertCount(1, $calls);
-        $expected = 'sha256=' . hash_hmac('sha256', (string) $deliveries[0]['payload'], 'super-secret-webhook-key');
+        $timestamp = $calls[0]['headers']['X-Gopay-Timestamp'];
+        $expected = 'sha256=' . hash_hmac(
+            'sha256',
+            $timestamp . '.' . (string) $deliveries[0]['payload'],
+            'super-secret-webhook-key'
+        );
         self::assertSame($expected, $calls[0]['headers']['X-Gopay-Signature']);
         self::assertSame('payment.paid', $calls[0]['headers']['X-Gopay-Event']);
+        self::assertFalse($calls[0]['follow_redirects']);
     }
 
     public function testTransactionsEndpointFormatsAndSums(): void

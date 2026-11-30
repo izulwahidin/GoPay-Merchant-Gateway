@@ -16,5 +16,11 @@ interface HttpClientInterface
     public function post(string $url, array $body, array $headers = [], ?int $timeout = null): HttpResult;
 
     /** @param array<string, string> $headers */
-    public function postRaw(string $url, string $body, array $headers = [], ?int $timeout = null): HttpResult;
+    public function postRaw(
+        string $url,
+        string $body,
+        array $headers = [],
+        ?int $timeout = null,
+        bool $followRedirects = true,
+    ): HttpResult;
 }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use GopayGateway\Controller\QrController;
+use GopayGateway\Database\Database;
 use GopayGateway\Http\HttpException;
 use GopayGateway\Http\Request;
 use GopayGateway\Http\Response;
@@ -11,6 +12,21 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 final class SecurityTest extends AppTestCase
 {
+    public function testDatabaseFileIsCreatedWithPrivatePermissions(): void
+    {
+        $path = sys_get_temp_dir() . '/gopay-perm-' . bin2hex(random_bytes(6)) . '.sqlite';
+        (new Database($path))->pdo();
+
+        self::assertSame(0600, fileperms($path) & 0777);
+        @unlink($path);
+    }
+
+    public function testDatabaseInsidePublicDirIsRefused(): void
+    {
+        $this->expectException(RuntimeException::class);
+        new Database(dirname(__DIR__) . '/public/data/gateway.sqlite');
+    }
+
     public function testRateLimiterBlocksAfterLimitAndResetsWindow(): void
     {
         $app = $this->makeApp();

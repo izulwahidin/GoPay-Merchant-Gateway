@@ -108,7 +108,7 @@ final class App
             $this->logger
         );
 
-        $this->auth = new WebAuth($this->config, $this->tenants);
+        $this->auth = new WebAuth($this->config, $this->tenants, $this->isTrustedProxy());
         $this->view = new View($this->auth);
         $this->router = $this->buildRouter();
     }

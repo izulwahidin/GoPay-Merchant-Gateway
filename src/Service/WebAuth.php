@@ -15,6 +15,7 @@ final class WebAuth
     public function __construct(
         private readonly Config $config,
         private readonly TenantRepository $tenants,
+        private readonly bool $trustProxy = false,
     ) {
     }
 
@@ -25,12 +26,16 @@ final class WebAuth
         }
 
         session_name('gopay_web');
+        $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        if ($this->trustProxy && strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https') {
+            $https = true;
+        }
         session_set_cookie_params([
             'lifetime' => $this->config->int('web_session_ttl_seconds', 604800),
             'path' => '/',
             'httponly' => true,
             'samesite' => 'Lax',
-            'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+            'secure' => $https,
         ]);
         session_start();
 

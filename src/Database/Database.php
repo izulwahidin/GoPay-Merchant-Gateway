@@ -15,6 +15,13 @@ final class Database
 
     public function __construct(private readonly string $path)
     {
+        // Refuse to open a database inside the public document root: SQLite
+        // files must never be reachable over HTTP.
+        $normalized = str_replace('\\', '/', $path);
+        $publicRoot = str_replace('\\', '/', dirname(__DIR__, 2)) . '/public';
+        if (str_starts_with($normalized, $publicRoot . '/')) {
+            throw new RuntimeException('DB_PATH tidak boleh berada di dalam folder public/');
+        }
     }
 
     public function pdo(): PDO
@@ -43,6 +50,10 @@ final class Database
         $pdo->exec('PRAGMA foreign_keys = ON');
         $pdo->exec('PRAGMA busy_timeout = 10000');
         $pdo->exec('PRAGMA synchronous = NORMAL');
+
+        // Token, API key hashes and webhook secrets live here: keep the file
+        // readable/writable only by the account running the app.
+        @chmod($this->path, 0600);
 
         return $this->pdo = $pdo;
     }

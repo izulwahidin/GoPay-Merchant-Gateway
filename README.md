@@ -34,8 +34,8 @@
 ### 1. Clone & install
 
 ```bash
-git clone https://github.com/WahidinSolutionsHub/gopay-merchant-gateway-php.git
-cd gopay-merchant-gateway-php
+git clone https://github.com/izulwahidin/GoPay-Merchant-Gateway.git
+cd GoPay-Merchant-Gateway
 composer install
 cp .env.example .env
 php bin/migrate.php          # opsional: migrasi juga jalan otomatis saat request pertama
@@ -49,9 +49,6 @@ APP_BASE_URL=https://gopay.domainkamu.com   # opsional; auto-detect jika kosong
 APP_TIMEZONE=Asia/Jakarta
 LOG_LEVEL=info
 ```
-
-Tidak perlu variabel untuk versi GoBiz — aplikasi mendeteksi `x-appversion` otomatis
-dari portal dan menyimpannya di `data/cache/gobiz_app_version.json`.
 
 Jika di belakang reverse proxy dan ingin header `X-Forwarded-*` dipercaya:
 
@@ -69,21 +66,37 @@ php -S 127.0.0.1:8000 -t public
 
 Buka `http://127.0.0.1:8000`.
 
-Produksi: arahkan document root ke `public/`. Contoh Nginx:
+Produksi: **document root wajib `public/`**, bukan root repository. File DB, `.env`,
+dan cache berada di luar document root. Aplikasi juga menolak `DB_PATH` yang
+mengarah ke dalam `public/`.
+
+- Nginx: salin [`deploy/nginx.conf.example`](deploy/nginx.conf.example) ke
+  `/etc/nginx/sites-available/`, lalu sesuaikan `root`, `server_name`, dan socket PHP-FPM.
+  Konfigurasi ini sudah menolak akses ke `data/`, `vendor/`, dotfile, dan berkas
+  `.sqlite|.env|.log|.sql|.bak`, serta mengirim security headers.
+- Apache: `.htaccess` di `public/` sudah melakukan hal yang sama (`Options -Indexes`,
+  deny rule, security headers).
+
+Contoh minimal Nginx (lihat file contoh untuk versi lengkap):
 
 ```nginx
-location / {
-    try_files $uri $uri/ /index.php?$query_string;
-}
+root /var/www/GoPay-Merchant-Gateway/public;
+index index.php;
+
+location ~ /\.(?!well-known)                       { deny all; }
+location ~* ^/(data|vendor|config|src|tests)/      { deny all; }
+location ~* \.(sqlite|env|log|sql|bak)$           { deny all; }
+location / { try_files $uri $uri/ /index.php?$query_string; }
 location ~ \.php$ {
+    include snippets/fastcgi-php.conf;
     fastcgi_pass unix:/run/php/php8.3-fpm.sock;
-    fastcgi_index index.php;
-    include fastcgi_params;
-    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
 }
 ```
 
-Apache: `.htaccess` di `public/` sudah disediakan.
+> Jangan pakai shared hosting yang document root-nya tidak bisa diarahkan ke `public/`
+> tanpa konfigurasi deny yang benar.
+
+Jalankan juga `chmod 600 .env` setelah membuatnya.
 
 ### 4. Cron (wajib untuk webhook & expiry)
 
@@ -141,21 +154,32 @@ sehingga dua QRIS dengan nominal sama tidak saling klaim.
 Atur di `/dashboard/settings`: URL, secret (min. 16 karakter), toggle aktif. Hanya
 host publik http/https pada port 80/443 yang diterima ( URL internal/private ditolak ).
 
-- Method `POST`, body JSON mentah
-- Header: `X-Gopay-Event`, `X-Gopay-Delivery`, `X-Gopay-Signature: sha256=<HMAC-SHA256(body, secret)>`
+- Method `POST`, body JSON mentah, **redirect dinonaktifkan** (anti-SSRF lanjutan)
+- Header: `X-Gopay-Event`, `X-Gopay-Delivery`, `X-Gopay-Timestamp`,
+  `X-Gopay-Signature: sha256=<HMAC-SHA256(timestamp + "." + body, secret)>`
 - Event: `payment.paid`, `payment.expired`, `webhook.test`
 - Retry: 5 attempt — 1m, 5m, 15m, 1 jam. Status antrean: `/dashboard/webhooks`
 - Tombol **Kirim Test** mengirim `webhook.test` langsung
+- Secret yang dirotasi otomatis dipakai ulang untuk antrean yang masih `PENDING`
 
-Verifikasi penerima:
+Verifikasi penerima (wajib cek timestamp & deduplikasi `X-Gopay-Delivery`):
 
 ```php
+$body      = file_get_contents('php://input');
+$timestamp = $_SERVER['HTTP_X_GOPAY_TIMESTAMP'] ?? '';
 $signature = $_SERVER['HTTP_X_GOPAY_SIGNATURE'] ?? '';
-$expected  = 'sha256=' . hash_hmac('sha256', file_get_contents('php://input'), SECRET);
+$delivery  = $_SERVER['HTTP_X_GOPAY_DELIVERY'] ?? '';
+
+if (!ctype_digit($timestamp) || abs(time() - (int) $timestamp) > 300) {
+    http_response_code(401);
+    exit; // tolak replay
+}
+$expected = 'sha256=' . hash_hmac('sha256', $timestamp . '.' . $body, SECRET);
 if (!hash_equals($expected, $signature)) {
     http_response_code(401);
     exit;
 }
+// Simpan $delivery sebagai idempotency key sebelum memproses event.
 ```
 
 ---
@@ -172,12 +196,26 @@ if (!hash_equals($expected, $signature)) {
 
 ## Keamanan
 
-- CSRF token di semua form web; cookie `HttpOnly` + `SameSite=Lax`; session di-regenerate saat login.
+- CSRF token di semua form web; cookie `HttpOnly` + `SameSite=Lax` + `Secure`
+  (juga saat di belakang proxy tepercaya); session di-regenerate saat login.
 - API key disimpan sebagai SHA-256; hanya ditampilkan sekali saat dibuat/dirotasi.
+  Utamakan header `X-Api-Key` daripada query string agar tidak masuk access log.
 - Rate limit: OTP request/verify, registrasi, dan pengecekan status QR publik.
-- Webhook URL divalidasi (skema, port, kredensial, IP private/loopback/link-local) sebelum disimpan **dan** sebelum dikirim.
-- Security headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, CSP.
+- Webhook URL divalidasi (skema, port, kredensial, IP private/loopback/link-local)
+  sebelum disimpan **dan** sebelum dikirim; redirect webhook dinonaktifkan.
+- Tanda tangan webhook memasukkan timestamp (anti-replay) + `X-Gopay-Delivery`
+  sebagai idempotency key.
+- DB SQLite dan cache dibuat dengan permission `0600`; `DB_PATH` di dalam `public/`
+  ditolak aplikasi. Akses langsung ke file sensitif diblokir di `.htaccess`/Nginx.
+- Header `X-Forwarded-*` hanya dipercaya dari `TRUSTED_PROXIES`; Host divalidasi.
+- Security headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
+  `Permissions-Policy`, CSP.
 - Detail error upstream GoBiz dicatat di log, tidak ditampilkan mentah ke browser.
+
+Catatan residual: HMAC webhook tidak mengenal *nonce* selain delivery ID — penerima
+tetap wajib menyimpan ID yang sudah diproses. Validasi IP terjadi sebelum kirim;
+DNS rebinding masih secara teoretis memungkinkan, tetapi redirect dinonaktifkan dan
+validasi diulang saat pengiriman. Batasi juga `post_max_size`/`client_max_body_size`.
 
 ---
 
@@ -186,8 +224,9 @@ if (!hash_equals($expected, $signature)) {
 ```
 ├── bin/                 # migrate.php, cron.php, refresh-gobiz-version.php
 ├── config/app.php       # endpoint, TTL, proxy, cache, QR provider
+├── deploy/              # contoh konfigurasi Nginx + deny rules
 ├── design-system/       # MASTER.md hasil ui-ux-pro-max
-├── public/              # index.php + assets (Alpine.js lokal)
+├── public/              # index.php, .htaccess, assets (Alpine.js lokal)
 ├── src/
 │   ├── App.php          # composition root + routes
 │   ├── Controller/      # web + API
@@ -210,8 +249,11 @@ composer test
 ```
 
 Mencakup CRC16/EMVCo, repository & migrasi, alur API (klaim anti-dobel, webhook +
-signature, refresh token, expiry), kontrak payload GoBiz, dan pemeriksaan keamanan.
+signature + timestamp, refresh token, expiry), kontrak payload GoBiz, dan pemeriksaan
+keamanan (rate limit, SSRF, host header, permission DB, security headers).
 HTTP client di-fake agar test tidak menyentuh GoPay sungguhan.
+
+Terakhir diverifikasi: **48 tests, 163 assertions — OK** (PHP 8.5.4).
 
 ---
 

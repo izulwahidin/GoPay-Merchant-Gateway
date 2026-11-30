@@ -1,0 +1,57 @@
+# Contoh konfigurasi Nginx untuk Wahidin Solutions Hub · GoPay Merchant Gateway
+# Salin ke /etc/nginx/sites-available/gopay dan sesuaikan path/server_name.
+
+server {
+    listen 80;
+    server_name gopay.example.com;
+
+    # WAJIB: document root adalah folder public/, bukan root repository.
+    root /var/www/gopay-merchant-gateway-php/public;
+    index index.php;
+
+    # --- Keamanan: tolak file sensitif bila tidak sengaja masuk ke docroot ---
+    location ~ /\.(?!well-known) {
+        deny all;
+    }
+    location ~* ^/(data|vendor|storage|config|src|tests|bin|docs|design-system)/ {
+        deny all;
+    }
+    location ~* \.(sqlite|sqlite3|db|env|log|bak|old|orig|save|swp|tmp|sql)$ {
+        deny all;
+    }
+    location ~* ^/(composer\.(json|lock)|phpunit\.xml|AGENTS\.md|README\.md)$ {
+        deny all;
+    }
+
+    # --- Aplikasi ---
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    # --- Aset statis ---
+    location ~* \.(css|js|svg|png|jpg|jpeg|webp|ico)$ {
+        expires 1h;
+        add_header Cache-Control "public, max-age=3600" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    }
+
+    # Header keamanan default (diulang di blok aset karena Nginx tidak
+    # mewariskan add_header ketika blok child memiliki add_header sendiri).
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://api.qrserver.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+
+    client_max_body_size 2m;
+    server_tokens off;
+}

@@ -73,6 +73,17 @@ final class WebhookRepository
         return $this->find($id) ?? [];
     }
 
+    /** Re-sign queued deliveries after a tenant rotates its webhook secret. */
+    public function updatePendingSecrets(int $tenantId, string $secret): void
+    {
+        $statement = $this->database->pdo()->prepare(<<<'SQL'
+            UPDATE webhook_deliveries
+            SET webhook_secret = ?, updated_at = ?
+            WHERE tenant_id = ? AND status = 'PENDING'
+            SQL);
+        $statement->execute([$secret, now_utc(), $tenantId]);
+    }
+
     /** @param array<string, mixed> $updates */
     public function update(int $id, array $updates): void
     {

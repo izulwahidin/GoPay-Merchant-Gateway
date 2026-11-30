@@ -42,9 +42,17 @@ final class FakeHttpClient implements HttpClientInterface
         return $this->record('POST', $url, $headers, $body);
     }
 
-    public function postRaw(string $url, string $body, array $headers = [], ?int $timeout = null): HttpResult
-    {
-        return $this->record('POST', $url, $headers, $body);
+    public function postRaw(
+        string $url,
+        string $body,
+        array $headers = [],
+        ?int $timeout = null,
+        bool $followRedirects = true,
+    ): HttpResult {
+        $result = $this->record('POST', $url, $headers, $body);
+        $this->calls[count($this->calls) - 1]['follow_redirects'] = $followRedirects;
+
+        return $result;
     }
 
     /** @return list<array<string, mixed>> */

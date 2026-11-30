@@ -40,12 +40,24 @@ final class HttpClient implements HttpClientInterface
     }
 
     /** Send an exact raw body, useful when the receiver verifies a signature. */
-    public function postRaw(string $url, string $body, array $headers = [], ?int $timeout = null): HttpResult
-    {
-        return $this->send('POST', $url, $headers, $body, $timeout);
+    public function postRaw(
+        string $url,
+        string $body,
+        array $headers = [],
+        ?int $timeout = null,
+        bool $followRedirects = true,
+    ): HttpResult {
+        return $this->send('POST', $url, $headers, $body, $timeout, $followRedirects);
     }
 
-    private function send(string $method, string $url, array $headers, ?string $body, ?int $timeout): HttpResult
+    private function send(
+        string $method,
+        string $url,
+        array $headers,
+        ?string $body,
+        ?int $timeout,
+        bool $followRedirects = true,
+    ): HttpResult
     {
         $attempt = 0;
         $lastError = '';
@@ -56,7 +68,8 @@ final class HttpClient implements HttpClientInterface
                 $url,
                 $headers,
                 $body,
-                $timeout ?? $this->defaultTimeout
+                $timeout ?? $this->defaultTimeout,
+                $followRedirects
             );
 
             if ($raw !== false) {
@@ -81,7 +94,14 @@ final class HttpClient implements HttpClientInterface
      * @param array<string, string> $headers
      * @return array{0: string|false, 1: int, 2: string, 3: int}
      */
-    private function once(string $method, string $url, array $headers, ?string $body, int $timeout): array
+    private function once(
+        string $method,
+        string $url,
+        array $headers,
+        ?string $body,
+        int $timeout,
+        bool $followRedirects,
+    ): array
     {
         $handle = curl_init($url);
         if ($handle === false) {
@@ -95,7 +115,7 @@ final class HttpClient implements HttpClientInterface
 
         $options = [
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_FOLLOWLOCATION => $followRedirects,
             CURLOPT_MAXREDIRS => 3,
             CURLOPT_TIMEOUT => $timeout,
             CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,

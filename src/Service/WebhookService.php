@@ -65,11 +65,15 @@ final class WebhookService
         try {
             // Re-validate at delivery time to reduce DNS-rebinding exposure.
             $this->validator->validate($url);
+            $timestamp = time();
+            // Redirects are disabled: a public URL must not be able to bounce
+            // the request into the internal network after validation.
             $response = $this->http->postRaw(
                 $url,
                 $payload,
-                $this->headers($delivery, $payload, $event),
-                $this->config->int('webhook_timeout_seconds', 10)
+                $this->headers($delivery, $payload, $event, $timestamp),
+                $this->config->int('webhook_timeout_seconds', 10),
+                false
             );
             $ok = $response->ok();
             $error = $ok ? null : $response->errorSummary();
@@ -138,14 +142,16 @@ final class WebhookService
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
 
         $this->validator->validate((string) $tenant->webhookUrl);
+        $timestamp = time();
         $response = $this->http->postRaw(
             (string) $tenant->webhookUrl,
             $payload,
             $this->headers([
                 'id' => 'test',
                 'webhook_secret' => $tenant->webhookSecret,
-            ], $payload, 'webhook.test'),
-            $this->config->int('webhook_timeout_seconds', 10)
+            ], $payload, 'webhook.test', $timestamp),
+            $this->config->int('webhook_timeout_seconds', 10),
+            false
         );
 
         if (!$response->ok()) {
@@ -159,9 +165,12 @@ final class WebhookService
      * @param array<string, mixed> $delivery
      * @return array<string, string>
      */
-    private function headers(array $delivery, string $payload, string $event): array
+    private function headers(array $delivery, string $payload, string $event, int $timestamp): array
     {
         $secret = (string) ($delivery['webhook_secret'] ?? '');
+        // Timestamp is part of the signed material so a captured delivery
+        // cannot be replayed indefinitely.
+        $signed = $timestamp . '.' . $payload;
 
         return [
             'Content-Type' => 'application/json',
@@ -169,7 +178,8 @@ final class WebhookService
             'User-Agent' => 'GopayGateway-Webhook/1.0',
             'X-Gopay-Event' => $event,
             'X-Gopay-Delivery' => (string) ($delivery['id'] ?? ''),
-            'X-Gopay-Signature' => 'sha256=' . hash_hmac('sha256', $payload, $secret),
+            'X-Gopay-Timestamp' => (string) $timestamp,
+            'X-Gopay-Signature' => 'sha256=' . hash_hmac('sha256', $signed, $secret),
         ];
     }
 }

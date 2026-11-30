@@ -176,6 +176,10 @@ final class TenantController
             'webhook_secret' => $secret !== '' ? $secret : null,
             'webhook_enabled' => (int) $enabled,
         ]);
+        if ($secret !== '' && $secret !== $tenant->webhookSecret) {
+            // Keep queued deliveries verifiable by the receiver's new secret.
+            $this->app->webhookRepo->updatePendingSecrets($tenant->id, $secret);
+        }
         $this->app->logger->info($tenant->id, 'Konfigurasi webhook diperbarui');
         $this->app->auth->setFlash(['success' => 'Konfigurasi webhook berhasil disimpan.']);
 
