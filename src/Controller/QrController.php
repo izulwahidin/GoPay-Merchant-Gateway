@@ -39,7 +39,7 @@ final class QrController
 
         $tenant = $this->app->tenants->find($payment->tenantId);
 
-        return Response::html($this->app->view->render('qr', [
+        return Response::html($this->app->view->renderStandalone('qr', [
             'formattedAmount' => money_idr($payment->amount),
             'qrImageUrl' => $imageUrl !== '' ? $imageUrl : '/qr/' . $payment->qrisId . '/image',
             'expiresTimestamp' => $payment->expiresAt->getTimestamp(),

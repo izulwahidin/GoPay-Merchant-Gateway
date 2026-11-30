@@ -80,6 +80,34 @@ final class ApiFlowTest extends AppTestCase
         self::assertSame('TX-DOUBLE', $sameScope['transaction']['transaction_id']);
     }
 
+    public function testQrPageEmbedsValidAlpineConfigAndCloakRule(): void
+    {
+        $app = $this->makeApp();
+        $seeded = $this->seedTenant($app);
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $payment = $app->payments->create([
+            'tenant_id' => $seeded['tenant']->id,
+            'qris_id' => 'alpine-qr',
+            'trx_id' => 'TRX-ALPINE',
+            'amount' => 25000,
+            'qris_code' => 'CODE',
+            'created_at' => $now->format('Y-m-d\TH:i:s\Z'),
+            'expires_at' => $now->modify('+5 minutes')->format('Y-m-d\TH:i:s\Z'),
+        ]);
+
+        $html = (new QrController($app))->show($this->request(), ['id' => $payment->qrisId])->body;
+
+        self::assertStringContainsString("x-data='qrPage(", $html);
+        self::assertStringContainsString('[x-cloak]', $html);
+        self::assertStringNotContainsString('class="topbar"', $html);
+        preg_match("/x-data='qrPage\((.*)\)'/s", $html, $matches);
+        self::assertArrayHasKey(1, $matches);
+        $config = json_decode($matches[1], true);
+        self::assertIsArray($config);
+        self::assertSame('/api/qr-status/alpine-qr', $config['statusUrl']);
+        self::assertGreaterThan(time() * 1000, $config['expiresAt']);
+    }
+
     public function testQrStatusMarksPaidAndSignsWebhook(): void
     {
         $fake = new FakeHttpClient();

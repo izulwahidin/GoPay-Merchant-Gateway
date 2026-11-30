@@ -43,6 +43,7 @@
         .merchant { font-size:12px; color:#64748b; margin-top:18px; }
         .icon { width:18px; height:18px; flex:none; }
         .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+        [x-cloak] { display:none !important; }
         @media (prefers-reduced-motion:reduce) { * { transition-duration:.01ms !important; animation-duration:.01ms !important; } }
     </style>
 </head>
@@ -60,7 +61,7 @@ $config = [
     ],
 ];
 ?>
-<div class="card" x-data="qrPage(<?= json_encode($config, $flags) ?>)">
+<div class="card" x-data='qrPage(<?= json_encode($config, $flags) ?>)'>
     <div class="badge-qris"><?= icon('qr') ?> GoPay / QRIS Dinamis</div>
     <div class="amount-title">Total Pembayaran</div>
     <div class="amount-value"><?= e($formattedAmount) ?></div>

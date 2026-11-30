@@ -13,6 +13,17 @@ final class View
     {
     }
 
+    /**
+     * Render a self-contained template (e.g. the QR checkout page) without
+     * wrapping it in the dashboard layout.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function renderStandalone(string $template, array $data = []): string
+    {
+        return $this->capture($template, $data);
+    }
+
     /** @param array<string, mixed> $data */
     public function render(string $template, array $data = [], string $title = ''): string
     {
