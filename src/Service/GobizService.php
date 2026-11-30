@@ -159,11 +159,6 @@ final class GobizService
         return $digits;
     }
 
-    public function appVersion(): GobizAppVersion
-    {
-        return $this->appVersion;
-    }
-
     /**
      * POST with the dashboard headers. If GoBiz says the app version is
      * outdated, re-detect the version from the live portal and retry once.

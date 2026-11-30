@@ -298,6 +298,9 @@ final class TenantController
         if ($qris === '') {
             return 'QRIS statis wajib diisi.';
         }
+        if (!$this->app->qris->isValidStatic($qris)) {
+            return 'Checksum QRIS tidak cocok. Salin ulang kode QRIS dari aplikasi GoBiz.';
+        }
         try {
             $this->app->qris->generateDynamic($qris, 1000);
         } catch (Throwable $exception) {

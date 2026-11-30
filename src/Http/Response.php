@@ -36,11 +36,6 @@ final class Response
         return new self(302, '', ['Location' => $url]);
     }
 
-    public static function download(string $content, string $contentType): self
-    {
-        return new self(200, $content, ['Content-Type' => $contentType, 'Cache-Control' => 'public, max-age=300']);
-    }
-
     /** @return array<string, string> */
     public static function securityHeaders(): array
     {

@@ -37,11 +37,6 @@ final class Request
         return rtrim($this->path, '/') ?: '/';
     }
 
-    public function isMethod(string $method): bool
-    {
-        return $this->method === strtoupper($method);
-    }
-
     public function header(string $name, string $default = ''): string
     {
         $normalized = strtolower($name);

@@ -31,11 +31,6 @@ final class HttpException extends RuntimeException
         return new self(404, $message);
     }
 
-    public static function gone(string $message = 'Data sudah kedaluwarsa'): self
-    {
-        return new self(410, $message);
-    }
-
     public static function tooManyRequests(string $message = 'Terlalu banyak permintaan. Coba lagi beberapa saat lagi.'): self
     {
         return new self(429, $message);

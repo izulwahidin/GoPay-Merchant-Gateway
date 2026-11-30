@@ -12,6 +12,7 @@
 - **QRIS dinamis EMVCo** — parser TLV + CRC16, halaman checkout dengan countdown, cek manual, auto-poll 8 detik. QR kedaluwarsa tidak lagi menampilkan gambar yang bisa dipindai, dan `check-payment` menolak klaim dengan `trx_id` QR mati.
 - **Webhook** — `payment.paid`, `payment.expired`, `webhook.test`; HMAC-SHA256, antrean, retry, dan UI monitoring.
 - **Multi-tenant** — setiap tenant punya API key, QRIS statis, merchant ID, sesi GoPay, URL + secret webhook sendiri.
+- **Dokumentasi API** — halaman `/docs` berisi endpoint, contoh curl, dan cara verifikasi webhook.
 - **Keamanan** — CSRF, rate limiting, validasi URL webhook (anti-SSRF), security headers, API key di-hash.
 - **UI modern** — design system Swiss/fintech, Alpine.js (vendored lokal), aksesibel & responsif.
 
@@ -47,7 +48,6 @@ php bin/migrate.php          # opsional: migrasi juga jalan otomatis saat reques
 DB_PATH=data/gateway.sqlite
 APP_BASE_URL=https://gopay.domainkamu.com   # opsional; auto-detect jika kosong
 APP_TIMEZONE=Asia/Jakarta
-LOG_LEVEL=info
 ```
 
 Jika di belakang reverse proxy dan ingin header `X-Forwarded-*` dipercaya:
@@ -64,7 +64,7 @@ Development:
 php -S 127.0.0.1:8000 -t public
 ```
 
-Buka `http://127.0.0.1:8000`.
+Buka `http://127.0.0.1:8000`. Dokumentasi integrasi ada di `/docs`.
 
 Produksi: **document root wajib `public/`**, bukan root repository. File DB, `.env`,
 dan cache berada di luar document root. Aplikasi juga menolak `DB_PATH` yang
@@ -258,7 +258,7 @@ signature + timestamp, refresh token, expiry), kontrak payload GoBiz, dan pemeri
 keamanan (rate limit, SSRF, host header, permission DB, security headers).
 HTTP client di-fake agar test tidak menyentuh GoPay sungguhan.
 
-Terakhir diverifikasi: **60 tests, 213 assertions — OK** (PHP 8.5.4).
+Terakhir diverifikasi: **60 tests, 214 assertions — OK** (PHP 8.5.4).
 
 ---
 

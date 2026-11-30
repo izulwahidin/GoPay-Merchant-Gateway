@@ -83,18 +83,6 @@ final class QrisServiceTest extends TestCase
         self::assertLessThan(strpos($dynamic, '5909TESTMERCH'), strpos($dynamic, '540525000'));
     }
 
-    public function testUniqueReferenceIsInjectedIntoTAdditionalData(): void
-    {
-        $tlv = '000201010211520400005303360540125802ID5909TESTMERCH6007JAKARTA62070703A016304';
-        $static = $tlv . $this->service->crc16($tlv);
-        $dynamic = $this->service->generateDynamic($static, 25000, 'TRX-ABC123');
-        $tags = $this->service->parse($dynamic);
-
-        self::assertStringContainsString('TRX-ABC123', $tags['62']);
-        self::assertStringContainsString('0703A01', $tags['62']);
-        self::assertSame($this->service->crc16(substr($dynamic, 0, -4)), substr($dynamic, -4));
-    }
-
     public function testStaticSourceWithAmountTagIsStillAccepted(): void
     {
         $tlv = '000201010211520400005303360540125802ID5909TESTMERCH6007JAKARTA6304';

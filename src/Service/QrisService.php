@@ -28,7 +28,7 @@ final class QrisService
     }
 
     /** Turn a merchant's static QRIS into a dynamic, amount-bearing QRIS. */
-    public function generateDynamic(string $staticTemplate, int|string $amount, ?string $reference = null): string
+    public function generateDynamic(string $staticTemplate, int|string $amount): string
     {
         $payload = trim($staticTemplate);
         if ($payload === '') {
@@ -73,8 +73,6 @@ final class QrisService
             } elseif ($tag['tag'] === '54') {
                 $rewritten[] = ['tag' => '54', 'value' => $amountString];
                 $hasAmount = true;
-            } elseif ($tag['tag'] === '62' && $reference !== null && $reference !== '') {
-                $rewritten[] = ['tag' => '62', 'value' => $this->withReference($tag['value'], $reference)];
             } elseif ($tag['tag'] === '58' && !$hasAmount) {
                 $rewritten[] = ['tag' => '54', 'value' => $amountString];
                 $hasAmount = true;
@@ -131,40 +129,6 @@ final class QrisService
     public function isStatic(string $payload): bool
     {
         return ($this->parse($payload)['01'] ?? '') === '11';
-    }
-
-    /** Inject a unique reference (sub-tag 50) into the additional-data template 62. */
-    private function withReference(string $value, string $reference): string
-    {
-        $reference = substr($reference, 0, 25);
-        $nested = [];
-        $offset = 0;
-        while ($offset + 4 <= strlen($value)) {
-            $tag = substr($value, $offset, 2);
-            $lengthText = substr($value, $offset + 2, 2);
-            if (!ctype_digit($lengthText)) {
-                // Unknown/custom format: keep it and append the reference.
-                $nested = [];
-                break;
-            }
-            $length = (int) $lengthText;
-            if ($offset + 4 + $length > strlen($value)) {
-                $nested = [];
-                break;
-            }
-            if ($tag !== '50') {
-                $nested[] = ['tag' => $tag, 'value' => substr($value, $offset + 4, $length)];
-            }
-            $offset += 4 + $length;
-        }
-        $nested[] = ['tag' => '50', 'value' => $reference];
-
-        $result = '';
-        foreach ($nested as $item) {
-            $result .= $item['tag'] . str_pad((string) strlen($item['value']), 2, '0', STR_PAD_LEFT) . $item['value'];
-        }
-
-        return strlen($result) <= 99 ? $result : $value;
     }
 
     /** Verify a static QRIS payload's trailing checksum. */

@@ -19,7 +19,6 @@ return [
     'cache_dir' => dirname(__DIR__) . '/data/cache',
     'base_url' => rtrim(Env::get('APP_BASE_URL'), '/'),
     'timezone' => Env::get('APP_TIMEZONE', 'Asia/Jakarta'),
-    'log_level' => Env::get('LOG_LEVEL', 'info'),
     // Khusus reverse proxy: alamat IP proxy yang boleh mengirim header X-Forwarded-*.
     'trusted_proxies' => array_values(array_filter(array_map(
         'trim',

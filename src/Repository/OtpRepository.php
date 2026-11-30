@@ -35,18 +35,6 @@ final class OtpRepository
         return $row === false ? null : $row;
     }
 
-    /** @return array<string, mixed>|null */
-    public function latestForTenant(int $tenantId): ?array
-    {
-        $statement = $this->database->pdo()->prepare(
-            'SELECT * FROM otp_requests WHERE tenant_id = ? ORDER BY id DESC LIMIT 1'
-        );
-        $statement->execute([$tenantId]);
-        $row = $statement->fetch();
-
-        return $row === false ? null : $row;
-    }
-
     /** @return array<string, mixed> */
     public function create(
         int $tenantId,

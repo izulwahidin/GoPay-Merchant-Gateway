@@ -11,6 +11,17 @@ use GopayGateway\Service\WebhookUrlValidator;
 
 final class ApiFlowTest extends AppTestCase
 {
+    public function testDocsPageIsAvailable(): void
+    {
+        $app = $this->makeApp();
+        $response = $app->handle($this->request([], 'GET', [], ['REQUEST_URI' => '/docs']));
+
+        self::assertSame(200, $response->status);
+        self::assertStringContainsString('Dokumentasi API', $response->body);
+        self::assertStringContainsString('/create-qris', $response->body);
+        self::assertStringContainsString('X-Gopay-Signature', $response->body);
+    }
+
     public function testHealthEndpointIsPublic(): void
     {
         $app = $this->makeApp();

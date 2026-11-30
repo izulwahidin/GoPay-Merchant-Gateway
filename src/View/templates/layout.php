@@ -18,6 +18,7 @@
         <?= icon('menu') ?>
     </button>
     <nav id="main-nav" :data-open="navOpen ? 'true' : 'false'">
+        <a href="/docs"><?= icon('list') ?> Dokumentasi API</a>
         <?php if (!empty($tenant)): ?>
             <a href="/dashboard"><?= icon('chart') ?> Dashboard</a>
             <a href="/dashboard/payments"><?= icon('list') ?> Pembayaran</a>

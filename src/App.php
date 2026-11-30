@@ -6,6 +6,7 @@ namespace GopayGateway;
 
 use GopayGateway\Controller\ApiController;
 use GopayGateway\Controller\AuthController;
+use GopayGateway\Controller\DocsController;
 use GopayGateway\Controller\HomeController;
 use GopayGateway\Controller\QrController;
 use GopayGateway\Controller\TenantController;
@@ -156,12 +157,14 @@ final class App
     {
         $router = new Router();
         $home = new HomeController($this);
+        $docs = new DocsController($this);
         $auth = new AuthController($this);
         $tenant = new TenantController($this);
         $api = new ApiController($this);
         $qr = new QrController($this);
 
         $router->get('/', $home->index(...));
+        $router->get('/docs', $docs->index(...));
         $router->get('/health', $api->health(...));
         $router->get('/api/health', $api->apiHealth(...));
 
