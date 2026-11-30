@@ -5,7 +5,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 use GopayGateway\App;
-use GopayGateway\Domain\PaymentStatus;
+use GopayGateway\Domain\Enums\PaymentStatus;
 
 $app = new App();
 $summary = [
