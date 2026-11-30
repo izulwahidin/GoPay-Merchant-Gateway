@@ -24,8 +24,19 @@ $secret = (string) ($tenant->webhookSecret ?? '');
         <label for="name">Nama tenant</label>
         <input id="name" name="name" required value="<?= e($tenant->name) ?>">
 
+        <?php if (isset($qrisIsStatic) && !$qrisIsStatic): ?>
+            <div class="alert alert-error" role="alert">
+                <?= icon('x-circle') ?> <span>QRIS tersimpan saat ini bukan QRIS statis. Generate QRIS dinamis akan ditolak e-money. Ganti dengan QRIS statis dari aplikasi GoBiz.</span>
+            </div>
+        <?php endif; ?>
         <label for="qris_static">QRIS Statis Merchant</label>
-        <textarea id="qris_static" name="qris_static" rows="4" required><?= e($tenant->qrisStatic) ?></textarea>
+        <textarea id="qris_static" name="qris_static" rows="4" required
+                  <?= isset($errors['qris_static']) ? 'aria-invalid="true" aria-describedby="err-qris"' : '' ?>><?= e($tenant->qrisStatic) ?></textarea>
+        <?php if (isset($errors['qris_static'])): ?>
+            <small id="err-qris" class="error-text"><?= e($errors['qris_static']) ?></small>
+        <?php else: ?>
+            <small>Hanya QRIS statis (tag 01 = 11) yang diterima. QRIS dinamis akan ditolak.</small>
+        <?php endif; ?>
 
         <label for="merchant_id">Merchant ID GoPay</label>
         <input id="merchant_id" name="merchant_id" value="<?= e($tenant->merchantId) ?>">

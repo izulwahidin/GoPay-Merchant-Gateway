@@ -58,6 +58,24 @@ final class PaymentRepository
     }
 
     /** @return list<Payment> */
+    public function pendingRecent(int $limit = 20, int $minutes = 30): array
+    {
+        $cutoff = gmdate('Y-m-d\TH:i:s\Z', time() - $minutes * 60);
+        $statement = $this->database->pdo()->prepare(<<<'SQL'
+            SELECT * FROM payments
+            WHERE status = ? AND created_at >= ?
+            ORDER BY created_at DESC
+            LIMIT ?
+            SQL);
+        $statement->execute([PaymentStatus::Pending->value, $cutoff, $limit]);
+
+        return array_map(
+            static fn (array $row): Payment => Payment::fromRow($row),
+            $statement->fetchAll() ?: []
+        );
+    }
+
+    /** @return list<Payment> */
     public function expiring(int $limit = 200): array
     {
         $statement = $this->database->pdo()->prepare(

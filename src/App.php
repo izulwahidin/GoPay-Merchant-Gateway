@@ -101,6 +101,7 @@ final class App
         $this->paymentService = new PaymentService(
             $this->config,
             $this->http,
+            $this->tenants,
             $this->sessions,
             $this->payments,
             $this->claims,

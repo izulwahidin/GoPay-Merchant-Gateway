@@ -64,7 +64,8 @@ abstract class AppTestCase extends TestCase
         return [
             'id' => $id,
             'order_id' => 'ORDER-' . $id,
-            'gross_amount' => $amount,
+            // GoPay merchant-analytics returns minor units (sen).
+            'gross_amount' => $amount * 100,
             'transaction_status' => 'SETTLEMENT',
             'transaction_time' => (new DateTimeImmutable($time, new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s\Z'),
             'qris_provider_aspi_issuer' => 'GoPay',

@@ -193,6 +193,43 @@ final class ApiFlowTest extends AppTestCase
         self::assertSame('ORDER-TX-1', $data['data']['transactions'][0]['order_id']);
     }
 
+    public function testVerifyIgnoresRefundAndCancelledTransactions(): void
+    {
+        $fake = new FakeHttpClient();
+        $app = $this->makeApp($fake);
+        $seeded = $this->seedTenant($app);
+        $app->sessions->store($seeded['tenant'], $seeded['tenant']->phoneNumber, [
+            'access_token' => 'ACCESS',
+            'refresh_token' => 'REFRESH',
+        ]);
+
+        $refund = $this->transaction(25000, 'TX-REFUND');
+        $refund['transaction_status'] = 'REFUND';
+        $cancelled = $this->transaction(25000, 'TX-CANCELLED');
+        $cancelled['transaction_status'] = 'CANCELLED';
+        $settled = $this->transaction(25000, 'TX-SETTLED');
+        $settled['transaction_status'] = 'SETTLEMENT';
+
+        $fake->push(200, ['transactions' => [$refund, $cancelled, $settled]]);
+        $response = (new ApiController($app))->checkPayment($this->request([
+            'api_key' => $seeded['apiKey'],
+            'amount' => 25000,
+            'trx_id' => 'TRX-STATUS',
+            'startTime' => time() - 3600,
+        ]));
+
+        $data = json_decode($response->body, true);
+        self::assertTrue($data['paid']);
+        self::assertSame('TX-SETTLED', $data['transaction']['transaction_id']);
+        self::assertSame('settlement', $data['transaction']['status']);
+        self::assertNull($app->claims->find($seeded['tenant']->id, 'TX-REFUND'));
+        self::assertNull($app->claims->find($seeded['tenant']->id, 'TX-CANCELLED'));
+
+        $verifyUrl = $fake->callsTo('merchant-analytics')[0]['url'];
+        self::assertStringContainsString('statuses=SETTLEMENT%2CCAPTURE', $verifyUrl);
+        self::assertStringNotContainsString('REFUND', $verifyUrl);
+    }
+
     public function testTokenStatusWithoutSessionIsInvalid(): void
     {
         $app = $this->makeApp();
@@ -282,6 +319,63 @@ final class ApiFlowTest extends AppTestCase
         self::assertSame(410, $response->status);
         self::assertFalse(json_decode($response->body, true)['paid']);
         self::assertSame([], $fake->calls, 'Tidak boleh memanggil GoPay untuk QR kedaluwarsa');
+    }
+
+    public function testExpiredQrStillDetectsPaymentMadeJustBeforeExpiry(): void
+    {
+        $fake = new FakeHttpClient();
+        $app = $this->makeApp($fake);
+        $seeded = $this->seedTenant($app);
+        $app->sessions->store($seeded['tenant'], $seeded['tenant']->phoneNumber, [
+            'access_token' => 'ACCESS',
+            'refresh_token' => 'REFRESH',
+        ]);
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $payment = $app->payments->create([
+            'tenant_id' => $seeded['tenant']->id,
+            'qris_id' => 'late-qr',
+            'trx_id' => 'TRX-LATE',
+            'amount' => 3000,
+            'qris_code' => 'CODE',
+            'created_at' => $now->modify('-10 minutes')->format('Y-m-d\TH:i:s\Z'),
+            'expires_at' => $now->modify('-1 minute')->format('Y-m-d\TH:i:s\Z'),
+        ]);
+
+        $fake->push(200, ['transactions' => [$this->transaction(3000, 'TX-LATE')]]);
+        $response = (new QrController($app))->status($this->request(), ['id' => $payment->qrisId]);
+        $data = json_decode($response->body, true);
+
+        self::assertTrue($data['paid']);
+        self::assertSame('PAID', $data['status']);
+        self::assertSame(\GopayGateway\Domain\Enums\PaymentStatus::Paid, $app->payments->find('late-qr')?->status);
+    }
+
+    public function testCronVerificationMarksRecentPendingPaymentPaid(): void
+    {
+        $fake = new FakeHttpClient();
+        $app = $this->makeApp($fake);
+        $seeded = $this->seedTenant($app);
+        $app->sessions->store($seeded['tenant'], $seeded['tenant']->phoneNumber, [
+            'access_token' => 'ACCESS',
+            'refresh_token' => 'REFRESH',
+        ]);
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $payment = $app->payments->create([
+            'tenant_id' => $seeded['tenant']->id,
+            'qris_id' => 'cron-qr',
+            'trx_id' => 'TRX-CRON',
+            'amount' => 75000,
+            'qris_code' => 'CODE',
+            'created_at' => $now->format('Y-m-d\TH:i:s\Z'),
+            'expires_at' => $now->modify('+5 minutes')->format('Y-m-d\TH:i:s\Z'),
+        ]);
+
+        $fake->push(200, ['transactions' => [$this->transaction(75000, 'TX-CRON')]]);
+        $result = $app->paymentService->verifyPending();
+
+        self::assertSame(1, $result['checked']);
+        self::assertSame(1, $result['paid']);
+        self::assertSame(\GopayGateway\Domain\Enums\PaymentStatus::Paid, $app->payments->find('cron-qr')?->status);
     }
 
     public function testExpiredQrGetsWebhookEvent(): void

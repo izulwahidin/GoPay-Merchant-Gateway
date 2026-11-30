@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use GopayGateway\Controller\QrController;
+use GopayGateway\Controller\TenantController;
+use GopayGateway\Service\QrisService;
 use GopayGateway\Database\Database;
 use GopayGateway\Http\HttpException;
 use GopayGateway\Http\Request;
@@ -12,6 +14,26 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 final class SecurityTest extends AppTestCase
 {
+    public function testRegistrationRejectsDynamicQrisWithInlineError(): void
+    {
+        $app = $this->makeApp();
+        $app->auth->start();
+        $qris = new QrisService();
+        $dynamic = str_replace('010211', '010212', AppTestCase::STATIC_QRIS);
+        $dynamic = substr($dynamic, 0, -4) . $qris->crc16(substr($dynamic, 0, -4));
+
+        $response = (new TenantController($app))->register($this->request([], 'POST', [
+            '_csrf' => $app->auth->csrfToken(),
+            'name' => 'Tenant Dinamis',
+            'phone' => '081234567899',
+            'qris_static' => $dynamic,
+        ]));
+
+        self::assertSame(400, $response->status);
+        self::assertStringContainsString('QRIS dinamis', $response->body);
+        self::assertStringContainsString('aria-invalid="true"', $response->body);
+    }
+
     public function testDatabaseFileIsCreatedWithPrivatePermissions(): void
     {
         $path = sys_get_temp_dir() . '/gopay-perm-' . bin2hex(random_bytes(6)) . '.sqlite';

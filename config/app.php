@@ -50,6 +50,8 @@ return [
     'webhook_timeout_seconds' => 10,
     'log_limit' => 200,
     'page_size' => 20,
+    // GoPay merchant-analytics mengembalikan gross_amount dalam minor units (sen).
+    'gopay_amount_divisor' => 100,
 
     // Kosongkan untuk memakai generator QR lokal (endroid/qr-code).
     'qr_image_provider' => 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=',

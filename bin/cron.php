@@ -8,7 +8,22 @@ use GopayGateway\App;
 use GopayGateway\Domain\PaymentStatus;
 
 $app = new App();
-$summary = ['refreshed' => 0, 'failed' => 0, 'expired' => 0, 'webhooks_sent' => 0, 'webhooks_failed' => 0];
+$summary = [
+    'refreshed' => 0,
+    'failed' => 0,
+    'verified' => 0,
+    'paid' => 0,
+    'verify_errors' => 0,
+    'expired' => 0,
+    'webhooks_sent' => 0,
+    'webhooks_failed' => 0,
+];
+
+// 0. Verifikasi pembayaran pending (termasuk yang baru kedaluwarsa).
+$verification = $app->paymentService->verifyPending(20, 30);
+$summary['verified'] = $verification['checked'];
+$summary['paid'] = $verification['paid'];
+$summary['verify_errors'] = $verification['errors'];
 
 // 1. Segarkan token yang hampir kedaluwarsa.
 foreach ($app->tenants->all() as $tenant) {

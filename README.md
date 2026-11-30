@@ -105,12 +105,16 @@ Jalankan juga `chmod 600 .env` setelah membuatnya.
 */5 * * * * cd /path/ke/gopay-merchant-gateway-php && php bin/cron.php >> data/cron.log 2>&1
 ```
 
-Cron menyegarkan token yang hampir expired, menandai QRIS kedaluwarsa,
-mengirim antrean webhook, serta membersihkan log/claim/rate-limit lama.
+Cron menyegarkan token yang hampir expired, **memverifikasi pembayaran pending**
+(termasuk yang baru saja expired), menandai QRIS kedaluwarsa, mengirim antrean
+webhook, serta membersihkan log/claim/rate-limit lama.
+
+> Nominal `gross_amount` dari API mutasi GoPay dalam **minor units (sen)**;
+> aplikasi membagi dengan `gopay_amount_divisor` (default `100`) di `config/app.php`.
 
 ### 5. Alur pertama kali
 
-1. Buka `/register` → isi nama tenant, nomor HP GoBiz, dan QRIS statis. **Simpan API key** (tampil sekali).
+1. Buka `/register` → isi nama tenant, nomor HP GoBiz, dan **QRIS statis** (tag 01 = 11). QRIS dinamis (tag 01 = 12) ditolak dengan error di field. **Simpan API key** (tampil sekali).
 2. Buka `/login` → masukkan nomor HP yang sama → masukkan kode OTP dari GoBiz.
 3. Buka `/dashboard/settings` → atur merchant ID, URL + secret webhook, toggle aktif;
    API key bisa dirotasi di halaman yang sama.
@@ -254,7 +258,7 @@ signature + timestamp, refresh token, expiry), kontrak payload GoBiz, dan pemeri
 keamanan (rate limit, SSRF, host header, permission DB, security headers).
 HTTP client di-fake agar test tidak menyentuh GoPay sungguhan.
 
-Terakhir diverifikasi: **51 tests, 184 assertions — OK** (PHP 8.5.4).
+Terakhir diverifikasi: **59 tests, 209 assertions — OK** (PHP 8.5.4).
 
 ---
 

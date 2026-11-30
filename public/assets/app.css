@@ -118,6 +118,8 @@ input:focus, textarea:focus { border-color: var(--color-primary); }
 input[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--color-destructive); }
 textarea { resize: vertical; }
 small, .hint { display: block; color: var(--color-muted-foreground); font-size: 12px; margin-top: 6px; }
+.error-text { color: #f87171; }
+@media (prefers-color-scheme: light) { .error-text { color: #991b1b; } }
 code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; }
 pre { background: #0b1220; color: #e2e8f0; border: 1px solid var(--color-border); padding: 16px; border-radius: 10px; overflow-x: auto; }
 

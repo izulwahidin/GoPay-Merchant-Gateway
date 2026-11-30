@@ -12,18 +12,21 @@ use GopayGateway\Http\HttpClientInterface;
 use GopayGateway\Http\HttpResult;
 use GopayGateway\Repository\ClaimRepository;
 use GopayGateway\Repository\PaymentRepository;
+use GopayGateway\Repository\TenantRepository;
 use GopayGateway\Support\Config;
 use RuntimeException;
 
 /** QRIS creation, GoPay transaction lookup and anti-double-claim logic. */
 final class PaymentService
 {
-    private const STATUSES = 'SETTLEMENT,CAPTURE,REFUND,PARTIAL_REFUND';
+    private const VERIFY_STATUSES = 'SETTLEMENT,CAPTURE';
+    private const HISTORY_STATUSES = 'SETTLEMENT,CAPTURE,REFUND,PARTIAL_REFUND';
     private const PAYMENT_TYPES = 'QRIS,GOPAY,OFFLINE_CREDIT_CARD,OFFLINE_DEBIT_CARD,CREDIT_CARD';
 
     public function __construct(
         private readonly Config $config,
         private readonly HttpClientInterface $http,
+        private readonly TenantRepository $tenants,
         private readonly SessionService $sessions,
         private readonly PaymentRepository $payments,
         private readonly ClaimRepository $claims,
@@ -35,14 +38,16 @@ final class PaymentService
     /** Create and persist a new dynamic QRIS payment for a tenant. */
     public function createQris(Tenant $tenant, int $amount, QrisService $qris): Payment
     {
-        $code = $qris->generateDynamic($tenant->qrisStatic, $amount);
+        $qrisId = strtolower(random_token(9));
+        $trxId = 'TRX-' . strtoupper(random_token(6));
+        $code = $qris->generateDynamic($tenant->qrisStatic, $amount, $trxId);
         $now = new DateTimeImmutable('now', new \DateTimeZone('UTC'));
         $ttl = $this->config->int('qris_ttl_seconds', 300);
 
         $payment = $this->payments->create([
             'tenant_id' => $tenant->id,
-            'qris_id' => strtolower(random_token(9)),
-            'trx_id' => 'TRX-' . strtoupper(random_token(6)),
+            'qris_id' => $qrisId,
+            'trx_id' => $trxId,
             'amount' => $amount,
             'qris_code' => $code,
             'created_at' => $now->format('Y-m-d\TH:i:s\Z'),
@@ -67,10 +72,14 @@ final class PaymentService
         string $scopeId,
         string $userAgent = '',
         ?int $paymentId = null,
+        bool $allowExpired = false,
     ): ?array {
         if ($paymentId !== null) {
             $target = $this->payments->findById($paymentId);
-            if ($target === null || $target->isExpired() || $target->status !== PaymentStatus::Pending) {
+            if ($target === null
+                || (!$allowExpired && $target->isExpired())
+                || $target->status !== PaymentStatus::Pending
+            ) {
                 $this->logger->info(
                     $tenant->id,
                     "Klaim ditolak: payment #{$paymentId} tidak aktif/kedaluwarsa"
@@ -82,7 +91,7 @@ final class PaymentService
 
         $from = $this->parseStartTime($startTime);
         $to = new DateTimeImmutable('now', new \DateTimeZone('UTC'));
-        $raw = $this->fetchTransactionsWithRetry($tenant, $from, $to, 20, $userAgent);
+        $raw = $this->fetchTransactionsWithRetry($tenant, $from, $to, 20, $userAgent, self::VERIFY_STATUSES);
 
         foreach ($raw as $transaction) {
             if (!is_array($transaction)) {
@@ -91,6 +100,17 @@ final class PaymentService
             $txAmount = $this->transactionAmount($transaction);
             $txTimestamp = $this->transactionTimestamp($transaction);
             $txId = $this->transactionId($transaction);
+            $txStatus = strtolower((string) ($transaction['transaction_status'] ?? $transaction['status'] ?? ''));
+
+            // Only settled/captured money counts as a payment. Refunds,
+            // cancellations and zero/negative amounts must never be claimed.
+            if ($txStatus !== '' && !in_array($txStatus, ['settlement', 'capture', 'success', 'paid'], true)) {
+                $this->logger->info($tenant->id, "TRX {$txId} dilewati (status {$txStatus})");
+                continue;
+            }
+            if ($txAmount <= 0) {
+                continue;
+            }
 
             if ($txAmount !== $amount || $txTimestamp === null || $txTimestamp < $from->getTimestamp()) {
                 continue;
@@ -128,7 +148,7 @@ final class PaymentService
             ? new DateTimeImmutable('now', new \DateTimeZone('UTC'))
             : ($this->parseUnix($endTime) ?? new DateTimeImmutable('now', new \DateTimeZone('UTC')));
         $size = max(1, min(100, $pageSize));
-        $raw = $this->fetchTransactionsWithRetry($tenant, $from, $to, $size, $userAgent);
+        $raw = $this->fetchTransactionsWithRetry($tenant, $from, $to, $size, $userAgent, self::HISTORY_STATUSES);
 
         $formatted = [];
         foreach ($raw as $transaction) {
@@ -146,6 +166,46 @@ final class PaymentService
         }
 
         return $formatted;
+    }
+
+    /**
+     * Cron helper: verify recent pending payments so a paid QR still gets
+     * confirmed even when the buyer closes the checkout page early.
+     *
+     * @return array{checked: int, paid: int, errors: int}
+     */
+    public function verifyPending(int $limit = 20, int $withinMinutes = 30): array
+    {
+        $result = ['checked' => 0, 'paid' => 0, 'errors' => 0];
+        foreach ($this->payments->pendingRecent($limit, $withinMinutes) as $payment) {
+            $tenant = $this->tenants->find($payment->tenantId);
+            if ($tenant === null) {
+                continue;
+            }
+            $result['checked']++;
+            try {
+                $matched = $this->verify(
+                    $tenant,
+                    $payment->amount,
+                    $payment->createdAt->format(DATE_ATOM),
+                    $payment->trxId,
+                    'GopayGateway-Cron/1.0',
+                    $payment->id,
+                    true
+                );
+                if ($matched !== null) {
+                    $result['paid']++;
+                }
+            } catch (\Throwable $exception) {
+                $result['errors']++;
+                $this->logger->warning(
+                    $tenant->id,
+                    'Gagal verifikasi pembayaran saat cron: ' . $exception->getMessage()
+                );
+            }
+        }
+
+        return $result;
     }
 
     /** Mark a payment paid, persist the transaction and queue its webhook. */
@@ -193,16 +253,23 @@ final class PaymentService
     }
 
     /** @return list<array<string, mixed>> */
-    private function fetchTransactionsWithRetry(Tenant $tenant, DateTimeImmutable $from, DateTimeImmutable $to, int $size, string $userAgent): array
+    private function fetchTransactionsWithRetry(
+        Tenant $tenant,
+        DateTimeImmutable $from,
+        DateTimeImmutable $to,
+        int $size,
+        string $userAgent,
+        string $statuses,
+    ): array
     {
         $headers = $this->sessions->headers($tenant, $userAgent);
-        $response = $this->request($headers, $tenant->merchantId, $from, $to, $size);
+        $response = $this->request($headers, $tenant->merchantId, $from, $to, $size, $statuses);
 
         if ($response->status === 401) {
             $this->logger->warning($tenant->id, 'Sesi expired (401), mencoba auto-refresh');
             $this->sessions->refresh($tenant);
             $headers = $this->sessions->headers($tenant, $userAgent);
-            $response = $this->request($headers, $tenant->merchantId, $from, $to, $size);
+            $response = $this->request($headers, $tenant->merchantId, $from, $to, $size, $statuses);
         }
 
         if (!$response->ok()) {
@@ -224,11 +291,12 @@ final class PaymentService
         DateTimeImmutable $from,
         DateTimeImmutable $to,
         int $size,
+        string $statuses,
     ): HttpResult {
         $query = http_build_query([
             'from' => 0,
             'size' => $size,
-            'statuses' => self::STATUSES,
+            'statuses' => $statuses,
             'payment_types' => self::PAYMENT_TYPES,
             'start_time' => $from->format('Y-m-d\TH:i:s\Z'),
             'end_time' => $to->format('Y-m-d\TH:i:s\Z'),
@@ -290,8 +358,9 @@ final class PaymentService
             ?? $transaction['amount']['value']
             ?? $transaction['amount']
             ?? 0;
+        $divisor = max(1, $this->config->int('gopay_amount_divisor', 100));
 
-        return (int) $amount;
+        return intdiv((int) $amount, $divisor);
     }
 
     /** @param array<string, mixed> $transaction */
@@ -327,6 +396,7 @@ final class PaymentService
             'payer_issuer' => $transaction['qris_provider_aspi_issuer'] ?? 'GoPay / Bank',
             'payment_type' => $transaction['payment_type'] ?? $transaction['transaction_source'] ?? 'GOPAY_INSTORE',
             'transaction_time' => $transaction['transaction_time'] ?? $transaction['settlement_time'] ?? null,
+            'status' => strtolower((string) ($transaction['transaction_status'] ?? $transaction['status'] ?? 'settlement')),
         ];
     }
 }

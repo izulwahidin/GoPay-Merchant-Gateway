@@ -53,10 +53,9 @@ final class TenantController
         if ($old['qris_static'] === '') {
             $errors['qris_static'] = 'QRIS statis wajib diisi.';
         } else {
-            try {
-                $this->app->qris->generateDynamic($old['qris_static'], 1000);
-            } catch (Throwable) {
-                $errors['qris_static'] = 'Format QRIS statis tidak valid.';
+            $error = $this->validateStaticQris($old['qris_static']);
+            if ($error !== null) {
+                $errors['qris_static'] = $error;
             }
         }
 
@@ -113,7 +112,10 @@ final class TenantController
     {
         $tenant = $this->requireTenant();
 
-        return Response::html($this->app->view->render('settings', ['tenant' => $tenant], 'Pengaturan Tenant'));
+        return Response::html($this->app->view->render('settings', [
+            'tenant' => $tenant,
+            'qrisIsStatic' => $this->app->qris->isStatic($tenant->qrisStatic),
+        ], 'Pengaturan Tenant'));
     }
 
     public function saveSettings(Request $request): Response
@@ -124,15 +126,19 @@ final class TenantController
         $qris = trim((string) $request->input('qris_static', ''));
         $merchantId = trim((string) $request->input('merchant_id', ''));
 
-        try {
-            $this->app->qris->generateDynamic($qris, 1000);
-        } catch (Throwable $exception) {
-            $this->app->auth->setFlash(['error' => 'QRIS statis tidak valid: ' . $exception->getMessage()]);
-            return Response::redirect('/dashboard/settings');
+        $errors = [];
+        $qrisError = $this->validateStaticQris($qris);
+        if ($qrisError !== null) {
+            $errors['qris_static'] = $qrisError;
         }
         if (mb_strlen($name) < 2) {
-            $this->app->auth->setFlash(['error' => 'Nama tenant minimal 2 karakter.']);
-            return Response::redirect('/dashboard/settings');
+            $errors['name'] = 'Nama tenant minimal 2 karakter.';
+        }
+        if ($errors !== []) {
+            return Response::html($this->app->view->render('settings', [
+                'tenant' => $tenant,
+                'errors' => $errors,
+            ], 'Pengaturan Tenant'), 400);
         }
 
         $this->app->tenants->update($tenant->id, [
@@ -285,6 +291,24 @@ final class TenantController
         if (!$this->app->auth->validCsrf($request)) {
             throw HttpException::badRequest('Token CSRF tidak valid. Muat ulang halaman dan coba lagi.');
         }
+    }
+
+    private function validateStaticQris(string $qris): ?string
+    {
+        if ($qris === '') {
+            return 'QRIS statis wajib diisi.';
+        }
+        try {
+            $this->app->qris->generateDynamic($qris, 1000);
+        } catch (Throwable $exception) {
+            return 'Format QRIS tidak valid: ' . $exception->getMessage();
+        }
+        if (!$this->app->qris->isStatic($qris)) {
+            return 'Ini adalah QRIS dinamis (tag 01 = 12), bukan QRIS statis. '
+                . 'Salin QRIS statis dari aplikasi GoBiz (tag 01 = 11).';
+        }
+
+        return null;
     }
 
     private function normalizePhone(string $phone): string

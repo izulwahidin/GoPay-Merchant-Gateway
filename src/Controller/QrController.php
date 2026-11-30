@@ -87,6 +87,28 @@ final class QrController
         if ($payment->isExpired()) {
             $tenant = $this->app->tenants->find($payment->tenantId);
             if ($tenant !== null) {
+                // Final chance: the buyer may have paid just before expiry.
+                try {
+                    $late = $this->app->paymentService->verify(
+                        $tenant,
+                        $payment->amount,
+                        $payment->createdAt->format(DATE_ATOM),
+                        $payment->trxId,
+                        $request->userAgent(),
+                        $payment->id,
+                        true
+                    );
+                    if ($late !== null) {
+                        return Response::json([
+                            'success' => true,
+                            'paid' => true,
+                            'status' => 'PAID',
+                            'transaction' => $late,
+                        ]);
+                    }
+                } catch (\Throwable $exception) {
+                    $this->app->logger->warning($tenant->id, 'Final check gagal: ' . $exception->getMessage());
+                }
                 $this->app->paymentService->expire($tenant, $payment);
             }
 
