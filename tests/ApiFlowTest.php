@@ -272,6 +272,30 @@ final class ApiFlowTest extends AppTestCase
         self::assertSame('refresh_token', $refreshCalls[0]['body']['grant_type']);
     }
 
+    public function testPaidQrPageShowsReceiptAndHidesPaymentFlow(): void
+    {
+        $app = $this->makeApp();
+        $seeded = $this->seedTenant($app);
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $payment = $app->payments->create([
+            'tenant_id' => $seeded['tenant']->id,
+            'qris_id' => 'paid-qr',
+            'trx_id' => 'TRX-PAID',
+            'amount' => 25000,
+            'qris_code' => 'CODE',
+            'created_at' => $now->format('Y-m-d\TH:i:s\Z'),
+            'expires_at' => $now->modify('+5 minutes')->format('Y-m-d\TH:i:s\Z'),
+        ]);
+        $app->payments->markPaid('paid-qr', $this->transaction(25000, 'TX-PAID'));
+
+        $html = (new QrController($app))->show($this->request(), ['id' => $payment->qrisId])->body;
+
+        self::assertStringContainsString('Pembayaran Berhasil', $html);
+        self::assertStringContainsString('class="receipt"', $html);
+        self::assertStringContainsString('style="display:none"', $html);
+        self::assertStringNotContainsString('<img', $html);
+    }
+
     public function testExpiredQrPageHasNoScanableImage(): void
     {
         $app = $this->makeApp();

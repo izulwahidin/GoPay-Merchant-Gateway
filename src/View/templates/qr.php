@@ -42,6 +42,18 @@
         .success-box { background:rgba(34,197,94,.08); border:1px solid rgba(34,197,94,.3); border-radius:12px;
                        padding:16px; text-align:left; font-size:13px; color:#cbd5e1; margin-top:16px; }
         .success-box strong { color:#86efac; display:block; font-size:15px; margin-bottom:8px; }
+        .receipt { padding:6px 2px 4px; }
+        .receipt-icon { width:72px; height:72px; margin:0 auto 14px; border-radius:50%; display:grid; place-items:center;
+                        background:rgba(34,197,94,.15); border:1px solid rgba(34,197,94,.4); color:#86efac; }
+        .receipt-icon .icon { width:38px; height:38px; stroke-width:2.2; }
+        .receipt h2 { font-size:22px; color:#86efac; margin-bottom:6px; }
+        .receipt-sub { font-size:13px; color:var(--muted); margin-bottom:18px; }
+        .receipt-amount { font-size:28px; font-weight:700; color:var(--gold); padding:14px 0; border-top:1px dashed var(--line); border-bottom:1px dashed var(--line); margin-bottom:6px; }
+        .receipt-rows { margin:0; text-align:left; }
+        .receipt-rows > div { display:flex; justify-content:space-between; align-items:baseline; gap:14px; padding:9px 0; border-bottom:1px solid var(--line); }
+        .receipt-rows dt { color:var(--muted); font-size:12px; }
+        .receipt-rows dd { margin:0; font-size:13px; font-weight:600; text-align:right; word-break:break-word; max-width:65%; }
+        .receipt-foot { margin-top:18px; font-size:12px; color:var(--muted); }
         .merchant { font-size:12px; color:#64748b; margin-top:18px; }
         .icon { width:18px; height:18px; flex:none; }
         .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
@@ -68,44 +80,62 @@ $config = [
 ?>
 <div class="card" x-data='qrPage(<?= json_encode($config, $flags) ?>)'>
     <div class="badge-qris"><?= icon('qr') ?> GoPay / QRIS Dinamis</div>
-    <div class="amount-title">Total Pembayaran</div>
-    <div class="amount-value"><?= e($formattedAmount) ?></div>
-    <?php if (empty($expired) && empty($paid)): ?>
-    <div class="qr-wrapper" x-show="!expired && !paid">
-        <img src="<?= e($qrImageUrl) ?>" alt="Kode QRIS untuk pembayaran <?= e($formattedAmount) ?>">
-    </div>
-    <?php endif; ?>
-    <div class="qr-closed" x-show="expired || paid" x-cloak>
-        <span x-html="expired ? icons.cross : icons.check" aria-hidden="true"></span>
-        <span x-text="expired ? 'QRIS Kedaluwarsa' : 'Pembayaran Selesai'">QRIS tidak aktif</span>
-    </div>
-    <div class="timer-box">
-        <span class="inline-flex"><span x-html="icons.clock" aria-hidden="true"></span> Batas Waktu Pembayaran</span>
-        <span class="timer-val" x-text="clock" aria-live="polite">00:00</span>
+    <div class="amount-title" x-show="!paid" <?= !empty($paid) ? 'style="display:none"' : '' ?>>Total Pembayaran</div>
+    <div class="amount-value" x-show="!paid" <?= !empty($paid) ? 'style="display:none"' : '' ?>><?= e($formattedAmount) ?></div>
+
+    <!-- Alur pembayaran (disembunyikan saat lunas) -->
+    <div class="flow-pending" x-show="!paid" <?= !empty($paid) ? 'style="display:none"' : '' ?>>
+        <?php if (empty($expired) && empty($paid)): ?>
+        <div class="qr-wrapper" x-show="!expired && !paid">
+            <img src="<?= e($qrImageUrl) ?>" alt="Kode QRIS untuk pembayaran <?= e($formattedAmount) ?>">
+        </div>
+        <?php endif; ?>
+        <?php if (!empty($expired)): ?>
+        <div class="qr-closed">
+            <span><?= icon('x-circle') ?></span>
+            <span>QRIS Kedaluwarsa</span>
+        </div>
+        <?php endif; ?>
+        <div class="timer-box" x-show="!expired">
+            <span class="inline-flex"><span x-html="icons.clock" aria-hidden="true"></span> Batas Waktu Pembayaran</span>
+            <span class="timer-val" x-text="clock" aria-live="polite">00:00</span>
+        </div>
+
+        <div class="status-badge" :class="expired ? 'status-expired' : 'status-pending'" role="status" aria-live="polite">
+            <span x-html="expired ? icons.cross : icons.clock"></span>
+            <span x-text="statusText">Menunggu Pembayaran</span>
+        </div>
+
+        <button class="btn-check" type="button" @click="check()" :disabled="checking || expired" x-show="!expired">
+            <span class="spinner" x-show="checking" aria-hidden="true"></span>
+            <span x-text="checking ? 'Memeriksa...' : 'Cek Status Pembayaran'">Cek Status Pembayaran</span>
+        </button>
+
+        <label class="toggle-box" x-show="!expired">
+            <input type="checkbox" :checked="auto" @change="toggleAuto($event.target.checked)" :disabled="expired">
+            <span>Cek otomatis setiap 8 detik (Opsional)</span>
+        </label>
     </div>
 
-    <div class="status-badge" :class="paid ? 'status-paid' : (expired ? 'status-expired' : 'status-pending')"
-         role="status" aria-live="polite">
-        <span x-html="paid ? icons.check : (expired ? icons.cross : icons.clock)"></span>
-        <span x-text="statusText">Menunggu Pembayaran</span>
+    <!-- Struk sukses -->
+    <div class="receipt" x-show="paid" x-cloak <?= empty($paid) ? 'style="display:none"' : '' ?>>
+        <div class="receipt-icon" aria-hidden="true"><?= icon('check-circle') ?></div>
+        <h2>Pembayaran Berhasil</h2>
+        <p class="receipt-sub">Pembayaran telah dikonfirmasi dan diterima merchant.</p>
+        <div class="receipt-amount"><?= e($formattedAmount) ?></div>
+        <dl class="receipt-rows">
+            <div><dt>Order ID</dt><dd x-text="transaction?.order_id || transaction?.transaction_id || '-'"><?= e($transaction['order_id'] ?? $transaction['transaction_id'] ?? '-') ?></dd></div>
+            <div><dt>Sumber Dana</dt><dd x-text="transaction?.payer_issuer || 'GoPay / Bank'"><?= e($transaction['payer_issuer'] ?? 'GoPay / Bank') ?></dd></div>
+            <div><dt>Waktu</dt><dd x-text="transaction?.transaction_time ? new Date(transaction.transaction_time).toLocaleString('id-ID') : '-'"><?php
+                $txTime = $transaction['transaction_time'] ?? '';
+                try { echo e((new DateTimeImmutable((string) $txTime))->setTimezone(new DateTimeZone('Asia/Jakarta'))->format('d M Y, H:i')); }
+                catch (Throwable) { echo '-'; }
+            ?></dd></div>
+            <div><dt>TRX ID</dt><dd><code><?= e($trxId ?? '-') ?></code></dd></div>
+        </dl>
+        <div class="receipt-foot">Terima kasih telah melakukan pembayaran.</div>
     </div>
 
-    <button class="btn-check" type="button" @click="check()" :disabled="checking || paid || expired" x-show="!paid">
-        <span class="spinner" x-show="checking" aria-hidden="true"></span>
-        <span x-text="checking ? 'Memeriksa...' : 'Cek Status Pembayaran'">Cek Status Pembayaran</span>
-    </button>
-
-    <label class="toggle-box">
-        <input type="checkbox" :checked="auto" @change="toggleAuto($event.target.checked)" :disabled="paid || expired">
-        <span>Cek otomatis setiap 8 detik (Opsional)</span>
-    </label>
-
-    <div class="success-box" x-show="paid" x-cloak>
-        <strong>Pembayaran Berhasil</strong>
-        <p>Order ID: <span x-text="transaction?.order_id || transaction?.transaction_id || '-'"></span></p>
-        <p>Sumber: <span x-text="transaction?.payer_issuer || 'GoPay / Bank'"></span></p>
-        <p>Waktu: <span x-text="transaction?.transaction_time || '-'"></span></p>
-    </div>
     <?php if (!empty($merchantName)): ?><div class="merchant"><?= e($merchantName) ?></div><?php endif; ?>
 </div>
 <script src="/assets/app.js" defer></script>

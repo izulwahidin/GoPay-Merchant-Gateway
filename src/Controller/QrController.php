@@ -48,6 +48,7 @@ final class QrController
             'expiresTimestamp' => $payment->expiresAt->getTimestamp(),
             'statusUrl' => '/api/qr-status/' . $payment->qrisId,
             'merchantName' => $tenant?->outletName ?? $tenant?->name ?? '',
+            'trxId' => $payment->trxId,
             'expired' => $expired,
             'paid' => $paid,
             'transaction' => $payment->transaction,
