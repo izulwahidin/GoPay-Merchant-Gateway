@@ -49,7 +49,8 @@ $secret = (string) ($tenant->webhookSecret ?? '');
 
 <section class="card" x-data="{ secret: <?= e(json_encode($secret, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?>, visible: false, testing: false }">
     <h2><?= icon('webhook') ?> Webhook</h2>
-    <form method="post" action="/dashboard/webhooks/save" @submit="testing = false">
+    <form method="post" action="/dashboard/webhooks/save"
+          @submit="testing = !!($event.submitter && $event.submitter.getAttribute('formaction'))">
         <input type="hidden" name="_csrf" value="<?= e($csrf) ?>">
         <label for="webhook_url">URL Webhook</label>
         <input id="webhook_url" name="webhook_url" type="url" placeholder="https://domain.com/webhook/gopay"
@@ -75,7 +76,7 @@ $secret = (string) ($tenant->webhookSecret ?? '');
         </label>
 
         <button class="button" type="submit"><?= icon('check') ?> Simpan Webhook</button>
-        <button class="button ghost" type="submit" formaction="/dashboard/webhooks/test" :disabled="testing" @click="testing = true">
+        <button class="button ghost" type="submit" formaction="/dashboard/webhooks/test" :disabled="testing">
             <?= icon('webhook') ?> <span x-text="testing ? 'Mengirim...' : 'Kirim Test'"></span>
         </button>
     </form>
