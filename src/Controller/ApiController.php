@@ -6,6 +6,7 @@ namespace GopayGateway\Controller;
 
 use DateTimeImmutable;
 use GopayGateway\App;
+use GopayGateway\Domain\Enums\PaymentStatus;
 use GopayGateway\Domain\Tenant;
 use GopayGateway\Http\HttpException;
 use GopayGateway\Http\Request;
@@ -104,6 +105,19 @@ final class ApiController
             throw HttpException::badRequest('Nominal pembayaran tidak valid');
         }
         $scope = (string) ($request->input('trx_id') ?? $request->input('qris_id') ?? '');
+        if ($scope !== '') {
+            $scoped = $this->app->payments->findByTrxId($scope) ?? $this->app->payments->find($scope);
+            if ($scoped !== null
+                && $scoped->tenantId === $tenant->id
+                && ($scoped->isExpired() || $scoped->status !== PaymentStatus::Pending)
+            ) {
+                return Response::json([
+                    'success' => false,
+                    'paid' => false,
+                    'message' => 'QRIS sudah kedaluwarsa atau sudah diproses.',
+                ], 410);
+            }
+        }
 
         try {
             $matched = $this->app->paymentService->verify(

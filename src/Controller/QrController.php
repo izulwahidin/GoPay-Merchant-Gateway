@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GopayGateway\Controller;
 
 use GopayGateway\App;
+use GopayGateway\Domain\Enums\PaymentStatus;
 use GopayGateway\Http\HttpException;
 use GopayGateway\Http\Request;
 use GopayGateway\Http\Response;
@@ -25,10 +26,12 @@ final class QrController
             );
         }
 
+        $expired = $payment->isExpired() || $payment->status === PaymentStatus::Expired;
+        $paid = $payment->status === PaymentStatus::Paid;
         $imageUrl = $this->imageUrl($payment->qrisCode);
         if ($request->input('format') === 'raw' || $request->input('raw') === '1') {
-            if ($payment->isExpired()) {
-                return Response::text('QRIS Kedaluwarsa', 410);
+            if ($expired || $paid) {
+                return Response::text($paid ? 'QRIS sudah dibayar' : 'QRIS Kedaluwarsa', 410);
             }
             if ($imageUrl === '') {
                 return Response::text('Generator QR tidak tersedia', 500);
@@ -45,7 +48,10 @@ final class QrController
             'expiresTimestamp' => $payment->expiresAt->getTimestamp(),
             'statusUrl' => '/api/qr-status/' . $payment->qrisId,
             'merchantName' => $tenant?->outletName ?? $tenant?->name ?? '',
-        ], 'Pembayaran QRIS'));
+            'expired' => $expired,
+            'paid' => $paid,
+            'transaction' => $payment->transaction,
+        ]));
     }
 
     public function status(Request $request, array $params): Response

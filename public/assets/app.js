@@ -36,15 +36,20 @@ document.addEventListener('alpine:init', () => {
         icons: cfg.icons || {},
         remaining: Math.max(0, cfg.expiresAt - Date.now()),
         checking: false,
-        paid: false,
-        expired: false,
+        paid: !!cfg.paid,
+        expired: !!cfg.expired,
         auto: false,
-        transaction: null,
-        statusText: 'Menunggu Pembayaran',
+        transaction: cfg.transaction || null,
+        statusText: cfg.paid ? 'Pembayaran Berhasil'
+            : (cfg.expired ? 'QRIS Kedaluwarsa' : 'Menunggu Pembayaran'),
         timer: null,
         poll: null,
 
         init() {
+            if (this.paid || this.expired) {
+                this.stopAuto();
+                return;
+            }
             this.tick();
             this.timer = setInterval(() => this.tick(), 1000);
             if (cfg.autoStart) this.startAuto();

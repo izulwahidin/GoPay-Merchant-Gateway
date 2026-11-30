@@ -235,6 +235,55 @@ final class ApiFlowTest extends AppTestCase
         self::assertSame('refresh_token', $refreshCalls[0]['body']['grant_type']);
     }
 
+    public function testExpiredQrPageHasNoScanableImage(): void
+    {
+        $app = $this->makeApp();
+        $seeded = $this->seedTenant($app);
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $payment = $app->payments->create([
+            'tenant_id' => $seeded['tenant']->id,
+            'qris_id' => 'dead-qr',
+            'trx_id' => 'TRX-DEAD',
+            'amount' => 10000,
+            'qris_code' => 'CODE',
+            'created_at' => $now->modify('-10 minutes')->format('Y-m-d\TH:i:s\Z'),
+            'expires_at' => $now->modify('-1 minute')->format('Y-m-d\TH:i:s\Z'),
+        ]);
+
+        $qr = new QrController($app);
+        $html = $qr->show($this->request(), ['id' => $payment->qrisId])->body;
+        self::assertStringNotContainsString('<img', $html);
+        self::assertStringContainsString('QRIS Kedaluwarsa', $html);
+        self::assertSame(410, $qr->show($this->request(['format' => 'raw']), ['id' => $payment->qrisId])->status);
+    }
+
+    public function testCheckPaymentRefusesExpiredQrScope(): void
+    {
+        $fake = new FakeHttpClient();
+        $app = $this->makeApp($fake);
+        $seeded = $this->seedTenant($app);
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $app->payments->create([
+            'tenant_id' => $seeded['tenant']->id,
+            'qris_id' => 'scope-dead',
+            'trx_id' => 'TRX-SCOPE-DEAD',
+            'amount' => 10000,
+            'qris_code' => 'CODE',
+            'created_at' => $now->modify('-10 minutes')->format('Y-m-d\TH:i:s\Z'),
+            'expires_at' => $now->modify('-1 minute')->format('Y-m-d\TH:i:s\Z'),
+        ]);
+
+        $response = (new ApiController($app))->checkPayment($this->request([
+            'api_key' => $seeded['apiKey'],
+            'amount' => 10000,
+            'trx_id' => 'TRX-SCOPE-DEAD',
+        ]));
+
+        self::assertSame(410, $response->status);
+        self::assertFalse(json_decode($response->body, true)['paid']);
+        self::assertSame([], $fake->calls, 'Tidak boleh memanggil GoPay untuk QR kedaluwarsa');
+    }
+
     public function testExpiredQrGetsWebhookEvent(): void
     {
         $app = $this->makeApp();

@@ -23,6 +23,15 @@ final class PaymentRepository
         return $row === false ? null : Payment::fromRow($row);
     }
 
+    public function findByTrxId(string $trxId): ?Payment
+    {
+        $statement = $this->database->pdo()->prepare('SELECT * FROM payments WHERE trx_id = ?');
+        $statement->execute([$trxId]);
+        $row = $statement->fetch();
+
+        return $row === false ? null : Payment::fromRow($row);
+    }
+
     public function findById(int $id): ?Payment
     {
         $statement = $this->database->pdo()->prepare('SELECT * FROM payments WHERE id = ?');

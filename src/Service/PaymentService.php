@@ -68,6 +68,18 @@ final class PaymentService
         string $userAgent = '',
         ?int $paymentId = null,
     ): ?array {
+        if ($paymentId !== null) {
+            $target = $this->payments->findById($paymentId);
+            if ($target === null || $target->isExpired() || $target->status !== PaymentStatus::Pending) {
+                $this->logger->info(
+                    $tenant->id,
+                    "Klaim ditolak: payment #{$paymentId} tidak aktif/kedaluwarsa"
+                );
+
+                return null;
+            }
+        }
+
         $from = $this->parseStartTime($startTime);
         $to = new DateTimeImmutable('now', new \DateTimeZone('UTC'));
         $raw = $this->fetchTransactionsWithRetry($tenant, $from, $to, 20, $userAgent);

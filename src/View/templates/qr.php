@@ -22,6 +22,8 @@
         .qr-wrapper { background:#fff; padding:14px; border-radius:16px; display:inline-block;
                       box-shadow:0 10px 20px -6px rgba(0,0,0,.4); margin-bottom:20px; }
         .qr-wrapper img { display:block; width:240px; height:240px; border-radius:8px; }
+        .qr-closed { background:#fff; padding:16px; border-radius:16px; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; width:268px; height:268px; color:#475569; font-weight:600; font-size:14px; margin-bottom:20px; }
+        .qr-closed .icon { width:36px; height:36px; color:#94a3b8; }
         .timer-box { font-size:14px; color:#cbd5e1; background:var(--bg); padding:10px 16px; border-radius:12px;
                      border:1px solid var(--line); margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; }
         .timer-val { font-weight:700; color:var(--gold); font-family:ui-monospace,monospace; font-size:17px; }
@@ -53,6 +55,9 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNES
 $config = [
     'expiresAt' => (int) $expiresTimestamp * 1000,
     'statusUrl' => $statusUrl,
+    'paid' => (bool) ($paid ?? false),
+    'expired' => (bool) ($expired ?? false),
+    'transaction' => $transaction ?? null,
     'icons' => [
         'clock' => icon('clock'),
         'check' => icon('check-circle'),
@@ -65,7 +70,15 @@ $config = [
     <div class="badge-qris"><?= icon('qr') ?> GoPay / QRIS Dinamis</div>
     <div class="amount-title">Total Pembayaran</div>
     <div class="amount-value"><?= e($formattedAmount) ?></div>
-    <div class="qr-wrapper"><img src="<?= e($qrImageUrl) ?>" alt="Kode QRIS untuk pembayaran <?= e($formattedAmount) ?>"></div>
+    <?php if (empty($expired) && empty($paid)): ?>
+    <div class="qr-wrapper" x-show="!expired && !paid">
+        <img src="<?= e($qrImageUrl) ?>" alt="Kode QRIS untuk pembayaran <?= e($formattedAmount) ?>">
+    </div>
+    <?php endif; ?>
+    <div class="qr-closed" x-show="expired || paid" x-cloak>
+        <span x-html="expired ? icons.cross : icons.check" aria-hidden="true"></span>
+        <span x-text="expired ? 'QRIS Kedaluwarsa' : 'Pembayaran Selesai'">QRIS tidak aktif</span>
+    </div>
     <div class="timer-box">
         <span class="inline-flex"><span x-html="icons.clock" aria-hidden="true"></span> Batas Waktu Pembayaran</span>
         <span class="timer-val" x-text="clock" aria-live="polite">00:00</span>

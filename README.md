@@ -9,7 +9,7 @@
 ## Fitur
 
 - **Login OTP berbasis web** — permintaan & verifikasi OTP GoBiz lewat browser; token di-refresh otomatis.
-- **QRIS dinamis EMVCo** — parser TLV + CRC16, halaman checkout dengan countdown, cek manual, auto-poll 8 detik.
+- **QRIS dinamis EMVCo** — parser TLV + CRC16, halaman checkout dengan countdown, cek manual, auto-poll 8 detik. QR kedaluwarsa tidak lagi menampilkan gambar yang bisa dipindai, dan `check-payment` menolak klaim dengan `trx_id` QR mati.
 - **Webhook** — `payment.paid`, `payment.expired`, `webhook.test`; HMAC-SHA256, antrean, retry, dan UI monitoring.
 - **Multi-tenant** — setiap tenant punya API key, QRIS statis, merchant ID, sesi GoPay, URL + secret webhook sendiri.
 - **Keamanan** — CSRF, rate limiting, validasi URL webhook (anti-SSRF), security headers, API key di-hash.
@@ -254,7 +254,7 @@ signature + timestamp, refresh token, expiry), kontrak payload GoBiz, dan pemeri
 keamanan (rate limit, SSRF, host header, permission DB, security headers).
 HTTP client di-fake agar test tidak menyentuh GoPay sungguhan.
 
-Terakhir diverifikasi: **49 tests, 176 assertions — OK** (PHP 8.5.4).
+Terakhir diverifikasi: **51 tests, 182 assertions — OK** (PHP 8.5.4).
 
 ---
 
