@@ -1,5 +1,6 @@
 <?php /** @var \GopayGateway\Domain\Tenant $tenant */
 $secret = (string) ($tenant->webhookSecret ?? '');
+$ttlMinutes = (int) round(($tenant->qrisTtlSeconds ?? 300) / 60);
 ?>
 <section class="page-head">
     <div>
@@ -40,6 +41,15 @@ $secret = (string) ($tenant->webhookSecret ?? '');
 
         <label for="merchant_id">Merchant ID GoPay</label>
         <input id="merchant_id" name="merchant_id" value="<?= e($tenant->merchantId) ?>">
+
+        <label for="qris_ttl_minutes">Masa berlaku QRIS (menit)</label>
+        <input id="qris_ttl_minutes" name="qris_ttl_minutes" type="number" min="1" max="60" step="1"
+               value="<?= e($ttlMinutes) ?>" <?= isset($errors['qris_ttl_minutes']) ? 'aria-invalid="true" aria-describedby="err-ttl"' : '' ?>>
+        <?php if (isset($errors['qris_ttl_minutes'])): ?>
+            <small id="err-ttl" class="error-text"><?= e($errors['qris_ttl_minutes']) ?></small>
+        <?php else: ?>
+            <small>1–60 menit. Kosongkan untuk memakai batas bawaan server (5 menit).</small>
+        <?php endif; ?>
 
         <button class="button" type="submit" :disabled="saving">
             <?= icon('check') ?> <span x-text="saving ? 'Menyimpan...' : 'Simpan Konfigurasi'"></span>

@@ -57,6 +57,27 @@ final class ApiFlowTest extends AppTestCase
         self::assertSame($data['qris_code'], $app->payments->find($data['qris_id'])?->qrisCode);
     }
 
+    public function testTenantQrisTtlOverridesGlobalDefault(): void
+    {
+        $app = $this->makeApp();
+        $seeded = $this->seedTenant($app);
+
+        $default = $app->paymentService->createQris($seeded['tenant'], 25000, $app->qris);
+        self::assertSame(300, $default->expiresAt->getTimestamp() - $default->createdAt->getTimestamp());
+
+        $app->tenants->update($seeded['tenant']->id, ['qris_ttl_seconds' => 120]);
+        $tenant = $app->tenants->find($seeded['tenant']->id);
+        $custom = $app->paymentService->createQris($tenant, 25000, $app->qris);
+
+        self::assertSame(120, $custom->expiresAt->getTimestamp() - $custom->createdAt->getTimestamp());
+
+        $data = json_decode((new ApiController($app))->createQris($this->request([
+            'amount' => 25000,
+            'api_key' => $seeded['apiKey'],
+        ]))->body, true)['data'];
+        self::assertSame('2 menit', $data['expires_in']);
+    }
+
     public function testPaymentClaimIsScopedByTrxId(): void
     {
         $fake = new FakeHttpClient();

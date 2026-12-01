@@ -16,6 +16,7 @@ final class Tenant
         public readonly string $apiKeyPrefix,
         public readonly string $qrisStatic,
         public readonly string $merchantId,
+        public readonly ?int $qrisTtlSeconds,
         public readonly string $outletName,
         public readonly ?string $webhookUrl,
         public readonly ?string $webhookSecret,
@@ -39,6 +40,9 @@ final class Tenant
             (string) $row['api_key_prefix'],
             (string) $row['qris_static'],
             (string) ($row['merchant_id'] ?? ''),
+            isset($row['qris_ttl_seconds']) && $row['qris_ttl_seconds'] !== null
+                ? (int) $row['qris_ttl_seconds']
+                : null,
             (string) ($row['outlet_name'] ?? ''),
             isset($row['webhook_url']) && $row['webhook_url'] !== '' ? (string) $row['webhook_url'] : null,
             isset($row['webhook_secret']) && $row['webhook_secret'] !== '' ? (string) $row['webhook_secret'] : null,
@@ -58,5 +62,13 @@ final class Tenant
     public function hasWebhook(): bool
     {
         return $this->webhookEnabled && $this->webhookUrl !== null && $this->webhookUrl !== '';
+    }
+
+    /** Per-tenant QRIS lifetime in seconds, falling back to the global config. */
+    public function qrisTtl(int $fallback): int
+    {
+        return $this->qrisTtlSeconds !== null && $this->qrisTtlSeconds > 0
+            ? $this->qrisTtlSeconds
+            : $fallback;
     }
 }

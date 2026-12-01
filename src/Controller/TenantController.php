@@ -125,8 +125,20 @@ final class TenantController
         $name = trim((string) $request->input('name', ''));
         $qris = trim((string) $request->input('qris_static', ''));
         $merchantId = trim((string) $request->input('merchant_id', ''));
-
         $errors = [];
+        $ttlInput = trim((string) $request->input('qris_ttl_minutes', ''));
+        $ttlSeconds = null;
+        if ($ttlInput !== '') {
+            $minutes = filter_var($ttlInput, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1, 'max_range' => 60],
+            ]);
+            if ($minutes === false) {
+                $errors['qris_ttl_minutes'] = 'Masa berlaku QRIS harus antara 1 dan 60 menit.';
+            } else {
+                $ttlSeconds = $minutes * 60;
+            }
+        }
+
         $qrisError = $this->validateStaticQris($qris);
         if ($qrisError !== null) {
             $errors['qris_static'] = $qrisError;
@@ -145,6 +157,7 @@ final class TenantController
             'name' => $name,
             'qris_static' => $qris,
             'merchant_id' => $merchantId,
+            'qris_ttl_seconds' => $ttlSeconds,
         ]);
         $this->app->logger->info($tenant->id, 'Konfigurasi tenant diperbarui');
         $this->app->auth->setFlash(['success' => 'Konfigurasi berhasil disimpan.']);

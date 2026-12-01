@@ -83,6 +83,8 @@ final class ApiController
 
         $payment = $this->app->paymentService->createQris($tenant, $amount, $this->app->qris);
 
+        $ttlSeconds = $payment->expiresAt->getTimestamp() - $payment->createdAt->getTimestamp();
+
         return Response::json([
             'success' => true,
             'data' => [
@@ -92,7 +94,9 @@ final class ApiController
                 'qris_code' => $payment->qrisCode,
                 'amount' => $payment->amount,
                 'expires_at' => $payment->expiresAt->format(DATE_ATOM),
-                'expires_in' => '5 menit',
+                'expires_in' => $ttlSeconds % 60 === 0
+                    ? intdiv($ttlSeconds, 60) . ' menit'
+                    : $ttlSeconds . ' detik',
             ],
         ]);
     }

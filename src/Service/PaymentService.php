@@ -44,7 +44,7 @@ final class PaymentService
         // referensi buatan bisa ditolak oleh risk engine acquirer.
         $code = $qris->generateDynamic($tenant->qrisStatic, $amount);
         $now = new DateTimeImmutable('now', new \DateTimeZone('UTC'));
-        $ttl = $this->config->int('qris_ttl_seconds', 300);
+        $ttl = $tenant->qrisTtl($this->config->int('qris_ttl_seconds', 300));
 
         $payment = $this->payments->create([
             'tenant_id' => $tenant->id,

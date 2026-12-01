@@ -26,7 +26,7 @@
             <tbody>
                 <tr><td>GET</td><td><code>/health</code></td><td>Health check (publik)</td></tr>
                 <tr><td>GET</td><td><code>/token-status</code></td><td>Status sesi GoPay tenant</td></tr>
-                <tr><td>GET/POST</td><td><code>/create-qris</code></td><td>Buat QRIS dinamis, berlaku 5 menit</td></tr>
+                <tr><td>GET/POST</td><td><code>/create-qris</code></td><td>Buat QRIS dinamis, berlaku sesuai pengaturan tenant (default 5 menit)</td></tr>
                 <tr><td>GET</td><td><code>/qr/{qris_id}</code></td><td>Halaman checkout pembeli</td></tr>
                 <tr><td>GET</td><td><code>/api/qr-status/{qris_id}</code></td><td>Status publik (tanpa API key)</td></tr>
                 <tr><td>GET/POST</td><td><code>/check-payment</code></td><td>Cek pembayaran server-to-server</td></tr>
@@ -98,7 +98,7 @@ if (!hash_equals($expected, $sig)) { http_response_code(401); exit; }
     <h2><?= icon('shield') ?> Catatan penting</h2>
     <ul>
         <li>QRIS sumber <strong>harus statis</strong> dari aplikasi GoBiz (tag 01 = 11). QRIS dinamis ditolak saat disimpan.</li>
-        <li>QRIS dinamis berlaku 5 menit; setelah itu gambar tidak lagi ditampilkan dan klaim ditolak.</li>
+        <li>Masa berlaku QRIS dinamis diatur per tenant di Pengaturan (1–60 menit, default 5 menit); setelah itu gambar tidak lagi ditampilkan dan klaim ditolak.</li>
         <li>Endpoint publik <code>/api/qr-status/{id}</code> dibatasi 30 request/menit per IP.</li>
         <li>Token GoPay di-refresh otomatis; cron disarankan tiap 5 menit untuk verifikasi pembayaran &amp; webhook.</li>
     </ul>

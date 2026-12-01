@@ -135,7 +135,7 @@ Autentikasi: header `X-Api-Key: <API_KEY>` atau query `?api_key=<API_KEY>`.
 | --- | --- | --- |
 | `/health`, `/api/health` | GET | Health check (publik) |
 | `/token-status` | GET | Status sesi GoPay tenant |
-| `/create-qris?amount=25000` | GET/POST | Buat QRIS dinamis (5 menit) |
+| `/create-qris?amount=25000` | GET/POST | Buat QRIS dinamis (masa berlaku diatur per tenant, default 5 menit) |
 | `/qr/{qris_id}` | GET | Halaman checkout; `?format=raw` untuk gambar |
 | `/api/qr-status/{qris_id}` | GET | Status publik (tanpa API key, di-rate-limit) |
 | `/check-payment?amount=25000&trx_id=TRX-XXX` | GET/POST | Cek pembayaran server-to-server |

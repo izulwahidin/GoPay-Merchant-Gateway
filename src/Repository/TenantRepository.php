@@ -55,11 +55,11 @@ final class TenantRepository
         $statement = $this->database->pdo()->prepare(<<<'SQL'
             INSERT INTO tenants (
                 name, slug, phone_number, api_key_hash, api_key_prefix, qris_static,
-                merchant_id, outlet_name, webhook_url, webhook_secret, webhook_enabled,
+                merchant_id, qris_ttl_seconds, outlet_name, webhook_url, webhook_secret, webhook_enabled,
                 status, is_admin, created_at, updated_at
             ) VALUES (
                 :name, :slug, :phone_number, :api_key_hash, :api_key_prefix, :qris_static,
-                :merchant_id, :outlet_name, :webhook_url, :webhook_secret, :webhook_enabled,
+                :merchant_id, :qris_ttl_seconds, :outlet_name, :webhook_url, :webhook_secret, :webhook_enabled,
                 'active', :is_admin, :created_at, :updated_at
             )
             SQL);
@@ -71,6 +71,7 @@ final class TenantRepository
             ':api_key_prefix' => $data['api_key_prefix'],
             ':qris_static' => $data['qris_static'],
             ':merchant_id' => $data['merchant_id'] ?? '',
+            ':qris_ttl_seconds' => $data['qris_ttl_seconds'] ?? null,
             ':outlet_name' => $data['outlet_name'] ?? '',
             ':webhook_url' => $data['webhook_url'] ?? null,
             ':webhook_secret' => $data['webhook_secret'] ?? null,
